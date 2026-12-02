@@ -1,0 +1,62 @@
+package app.nightnest.domain
+
+/**
+ * What a dream was about. Each tag is a floating island picture (isle_<index>).
+ * Words found in the dream text suggest tags by themselves.
+ */
+enum class DreamTag(val index: Int, val ru: String, val en: String, val words: List<String>) {
+    SEA(0, "Вода", "Water", listOf("мор", "вод", "рек", "озер", "плав", "лодк", "волн", "дожд", "sea", "water", "river", "lake", "swim", "boat", "wave", "rain", "ocean")),
+    FLIGHT(1, "Полёт", "Flying", listOf("лета", "полёт", "полет", "небо", "облак", "крыль", "fly", "flew", "flying", "sky", "cloud", "wing")),
+    HOME(2, "Дом", "Home", listOf("дом", "квартир", "комнат", "кухн", "home", "house", "room", "kitchen", "flat")),
+    SCHOOL(3, "Школа", "School", listOf("школ", "урок", "экзам", "учител", "универ", "school", "lesson", "exam", "teacher", "class")),
+    FOREST(4, "Лес", "Forest", listOf("лес", "дерев", "грибы", "forest", "wood", "tree")),
+    CITY(5, "Город", "City", listOf("город", "улиц", "метро", "магазин", "city", "street", "town", "shop", "subway")),
+    MOUNTAINS(6, "Горы", "Mountains", listOf("гор", "скал", "вершин", "mountain", "cliff", "peak", "hill")),
+    ROAD(7, "Дорога", "Journey", listOf("поезд", "дорог", "машин", "самол", "вокзал", "аэропорт", "автобус", "train", "road", "car", "plane", "bus", "station", "airport", "travel")),
+    PEOPLE(8, "Люди", "People", listOf("друз", "праздн", "мама", "папа", "семь", "свадьб", "гост", "friend", "party", "mum", "mom", "dad", "family", "wedding", "guest")),
+    ANIMALS(9, "Звери", "Animals", listOf("кот", "кошк", "собак", "пёс", "лошад", "звер", "птиц", "cat", "dog", "horse", "animal", "bird")),
+    DARK(10, "Страх", "Fear", listOf("страш", "бежал", "гнал", "погон", "темн", "монстр", "кошмар", "scary", "chase", "ran", "dark", "monster", "nightmare", "afraid")),
+    LOST(11, "Блуждание", "Lost", listOf("потерял", "заблуд", "искал", "опаздыв", "не мог найти", "lost", "looking for", "late", "couldn't find", "search")),
+    FOOD(12, "Еда", "Food", listOf("ел", "еда", "торт", "пирог", "ужин", "обед", "eat", "food", "cake", "pie", "dinner", "lunch")),
+    SNOW(13, "Зима", "Winter", listOf("снег", "зим", "лёд", "лед", "мороз", "snow", "winter", "ice", "frost")),
+    LOVE(14, "Любовь", "Love", listOf("люб", "поцел", "свидан", "обним", "love", "kiss", "date", "hug")),
+    PAST(15, "Детство", "Childhood", listOf("детств", "бабушк", "дедушк", "дача", "маленьк", "childhood", "grandma", "grandpa", "little", "kid"));
+
+    val title get() = tr(ru, en)
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.name == key }
+
+        /** Tags whose words appear in the text, most likely first (at most three). */
+        fun guess(text: String): List<DreamTag> {
+            val t = text.lowercase()
+            if (t.isBlank()) return emptyList()
+            return entries.map { tag -> tag to tag.words.count { w -> t.contains(w) } }
+                .filter { it.second > 0 }.sortedByDescending { it.second }.take(3).map { it.first }
+        }
+    }
+}
+
+/** Steps of the evening ritual (ritual_<index> pictures). */
+enum class Step(val index: Int, val ru: String, val en: String) {
+    TEA(0, "Чай без кофеина", "Caffeine-free tea"),
+    STRETCH(1, "Растяжка", "Stretching"),
+    SHOWER(2, "Тёплый душ", "Warm shower"),
+    READ(3, "Книга на бумаге", "A paper book"),
+    PHONE(4, "Телефон в сторону", "Phone away"),
+    BREATHE(5, "Дыхание 4-7-8", "4-7-8 breathing"),
+    JOURNAL(6, "Три строчки о дне", "Three lines about the day"),
+    LAVENDER(7, "Запах лаванды", "Lavender scent"),
+    WINDOW(8, "Проветрить", "Air the room"),
+    SOCKS(9, "Тёплые носки", "Warm socks"),
+    LAMP(10, "Приглушить свет", "Dim the lights"),
+    MASK(11, "Маска для сна", "Sleep mask"),
+    INTENT(12, "Намерение заметить сон", "Intention to notice the dream");
+
+    val title get() = tr(ru, en)
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.name == key }
+        val DEFAULT = listOf(TEA, PHONE, LAMP, READ)
+    }
+}

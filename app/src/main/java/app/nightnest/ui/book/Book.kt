@@ -1,0 +1,541 @@
+package app.nightnest.ui.book
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.nightnest.data.Store
+import app.nightnest.domain.Bestiary
+import app.nightnest.domain.Colour
+import app.nightnest.domain.Creature
+import app.nightnest.domain.DreamTag
+import app.nightnest.domain.Engine
+import app.nightnest.domain.Family
+import app.nightnest.domain.Moon
+import app.nightnest.domain.Places
+import app.nightnest.domain.Rarity
+import app.nightnest.domain.Trait
+import app.nightnest.domain.World
+import app.nightnest.domain.date
+import app.nightnest.domain.days
+import app.nightnest.domain.dur
+import app.nightnest.domain.inDays
+import app.nightnest.domain.tr
+import app.nightnest.ui.Screen
+import app.nightnest.ui.Ui
+import app.nightnest.ui.kit.Btn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import app.nightnest.ui.kit.Tool
+import app.nightnest.ui.kit.Ic
+import app.nightnest.ui.kit.Icon
+import app.nightnest.ui.kit.C
+import app.nightnest.ui.kit.Chip
+import app.nightnest.ui.kit.CreaturePic
+import app.nightnest.ui.kit.Critter
+import app.nightnest.ui.kit.Field
+import app.nightnest.ui.kit.Ghost
+import app.nightnest.ui.kit.Moons
+import app.nightnest.ui.kit.Pic
+import app.nightnest.ui.kit.Pose
+import app.nightnest.ui.kit.Sheet
+import app.nightnest.ui.kit.T
+import app.nightnest.ui.kit.TopBar
+import app.nightnest.ui.kit.Wrap
+import app.nightnest.ui.kit.ink
+
+/** The book of creatures: a page per family, silhouettes for those not met yet, and «Мои» – everyone you have. */
+@Composable
+fun BookScreen(w: World) {
+    val owned = Engine.owned(w)
+    var look by remember { mutableStateOf<Look?>(null) }
+    val chips = androidx.compose.foundation.lazy.rememberLazyListState()
+    val pages = Family.BOOK.map { it.key to it.title } + ("mine" to tr("Мои", "Mine")) + ("finds" to tr("Находки", "Finds"))
+    Box(Modifier.fillMaxSize().background(C.night)) {
+        Pic("bg_book", Modifier.fillMaxSize(), scale = ContentScale.Crop)
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            TopBar(tr("Книга существ", "Book of creatures"), tr("Встречено ${owned.size} из ${Bestiary.all.size}", "Met ${owned.size} of ${Bestiary.all.size}"), onPaper = true) { Ui.back() }
+            app.nightnest.ui.kit.Tip("book", app.nightnest.domain.tr("Силуэты – те, кого вы ещё не встречали. Какая ночь приводит семью – написано вверху страницы, а у редких – ещё и под силуэтом.", "Silhouettes are the ones you haven't met yet. Which night brings the family is at the top of the page; rare ones say more under the silhouette."), onPaper = true)
+            // the chosen page's chip scrolls into view
+            androidx.compose.runtime.LaunchedEffect(Ui.bookPage) { pages.indexOfFirst { it.first == Ui.bookPage }.takeIf { it >= 0 }?.let { chips.animateScrollToItem(maxOf(0, it - 1)) } }
+            LazyRow(state = chips, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                items(pages) { (k, name) -> Chip(name, Ui.bookPage == k, onPaper = true) { Ui.bookPage = k } }
+            }
+            when (Ui.bookPage) { "mine" -> Mine(w); "finds" -> Finds(w) { look = it }; else -> FamilyPage(w, Family.of(Ui.bookPage), owned) }
+        }
+        FindSheet(w, look) { look = null }
+    }
+}
+
+@Composable
+private fun FamilyPage(w: World, f: Family, owned: Set<String>) {
+    val list = Bestiary.family(f)
+    val have = list.count { it.key in owned }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(f.title, style = T.title.ink(), modifier = Modifier.weight(1f))
+            Text(tr("$have из ${list.size}", "$have of ${list.size}"), style = T.small.ink(C.ink2))
+        }
+        Text(f.about, style = T.italic.ink(C.ink2))
+        Text(f.grow, style = T.small.ink(C.ink2), modifier = Modifier.padding(top = 2.dp))
+        Spacer(Modifier.height(10.dp))
+        LazyVerticalGrid(GridCells.Fixed(3), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(list, key = { it.key }) { s ->
+                val mine = s.key in owned
+                val n = w.creatures.count { it.species == s.key }
+                Column(
+                    Modifier.clip(RoundedCornerShape(12.dp)).clickable { Ui.species = s.key }.padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        Critter(s.key, Pose.GROWN, 96.dp, silhouette = !mine, alpha = if (mine) 1f else 0.55f, breathe = false)
+                    }
+                    Text(if (mine) s.name else "?", style = T.name.ink(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (mine) (if (n > 1) "×$n" else "") + (if (s.rarity == Rarity.RARE) tr(" редкий", " rare") else "")
+                        else if (s.rarity == Rarity.RARE || f == Family.WANDER) s.hint else "",
+                        style = T.tiny.ink(C.ink2), textAlign = TextAlign.Center, maxLines = 3,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Mine(w: World) {
+    var filter by remember { mutableStateOf("all") }
+    val today = java.time.LocalDate.now().toEpochDay()
+    val list = w.creatures.filter {
+        when (filter) {
+            "nest" -> it.home && it.free
+            "away" -> it.trip != null
+            "sky" -> !it.here
+            else -> it.here
+        }
+    }.sortedByDescending { it.id }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+            for ((k, n) in listOf("all" to tr("Все", "All"), "nest" to tr("В гнезде", "In the nest"), "away" to tr("В пути", "Away"), "sky" to tr("Звёзды", "Stars"))) {
+                Chip(n, filter == k, onPaper = true) { filter = k }
+            }
+        }
+        if (list.isEmpty()) Text(tr("Пока никого.", "No one yet."), style = T.italic.ink(C.ink2), modifier = Modifier.padding(20.dp))
+        LazyVerticalGrid(GridCells.Fixed(4), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list, key = { it.id }) { c ->
+                Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { Ui.creature = c.id }.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CreaturePic(c, 70.dp, breathe = false, today = today)
+                    Text(c.name, style = T.tiny.ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** What the nights and journeys brought: eggs waiting in the basket, trinkets on the shelf, postcards. */
+@Composable
+private fun Finds(w: World, onLook: (Look) -> Unit) {
+    val today = java.time.LocalDate.now().toEpochDay()
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+            FindsTitle(tr("Корзинка", "The basket"), tr("Запасные яйца от дрёмы, странствий и пар. Вечером, нажав «Укладываться», выберите одно из них вместо ночного – утром вылупится существо его семьи.",
+                "Spare eggs from naps, journeys and pairs. In the evening, after «Time for bed», pick one instead of the night egg – in the morning a creature of its family hatches."))
+            if (w.eggs.isEmpty()) Text(tr("Пока пусто.", "Empty for now."), style = T.italic.ink(C.ink2), modifier = Modifier.padding(vertical = 6.dp))
+            else androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(w.eggs, key = { it.id }) { e ->
+                    Column(Modifier.width(84.dp).clip(RoundedCornerShape(10.dp)).clickable { onLook(Look.OfEgg(e.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        app.nightnest.ui.kit.EggPic(e.kind, 52.dp)
+                        val name = when (e.kind) {
+                            "kin" -> tr("Яйцо рода", "Kin egg")
+                            "wander" -> tr("Яйцо странника", "Wanderer's egg")
+                            else -> Family.of(e.kind).title
+                        }
+                        Text(name, style = T.tiny.ink(), textAlign = TextAlign.Center, maxLines = 2)
+                        Text(date(e.got, today), style = T.tiny.ink(C.inkFaint), maxLines = 1)
+                    }
+                }
+            }
+        }
+        item {
+            val have = w.decor.toSet()
+            FindsTitle(tr("Полка", "The shelf"), tr("Безделушки из странствий: ", "Trinkets from journeys: ") + "${have.size} " + tr("из ", "of ") + "${app.nightnest.domain.Decor.all.size}.")
+            for (row in app.nightnest.domain.Decor.all.chunked(4)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    for (d in row) Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(enabled = d.index in have) { onLook(Look.OfDecor(d.index)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val got = d.index in have
+                        Pic("decor_${d.index}", Modifier.size(56.dp), alpha = if (got) 1f else 0.18f,
+                            filter = if (got) null else androidx.compose.ui.graphics.ColorFilter.tint(C.ink2))
+                        Text(if (got) d.name else "?", style = T.tiny.ink(if (got) C.ink else C.inkFaint), textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        item {
+            FindsTitle(tr("Открытки", "Postcards"), tr("Их присылают жильцы из странствий.", "Residents send them from their journeys."))
+            if (w.cards.isEmpty()) Text(tr("Пока ни одной. Отправьте кого-нибудь в путь с карты.", "None yet. Send someone on a journey from the map."), style = T.italic.ink(C.ink2), modifier = Modifier.padding(vertical = 6.dp))
+        }
+        items(w.cards.sortedByDescending { it.day }.chunked(2)) { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (c in row) Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { onLook(Look.OfCard(w.cards.indexOf(c))) }) {
+                    val p = Places.of(c.place)
+                    Pic("postcard_${p.index}", Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, C.paperEdge, RoundedCornerShape(8.dp)),
+                        scale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Text(tr(p.ru, p.en), style = T.tiny.ink(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                    Text(date(c.day, today) + (w.creature(c.by)?.let { " · " + it.name } ?: ""), style = T.tiny.ink(C.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+@Composable
+private fun FindsTitle(title: String, sub: String) {
+    Text(title, style = T.h3.ink(), modifier = Modifier.padding(top = 12.dp))
+    Text(sub, style = T.tiny.ink(C.ink2), modifier = Modifier.padding(bottom = 6.dp))
+}
+
+/** A find to look at closely: an egg in the basket, a trinket on the shelf or a postcard. */
+sealed interface Look {
+    data class OfEgg(val id: Long) : Look
+    data class OfDecor(val index: Int) : Look
+    data class OfCard(val index: Int) : Look
+}
+
+/** A find large, with who brought it, when and from where. */
+@Composable
+private fun BoxScope.FindSheet(w: World, look: Look?, onClose: () -> Unit) {
+    val today = java.time.LocalDate.now().toEpochDay()
+    Sheet(look != null, onClose) {
+        when (look) {
+            is Look.OfEgg -> {
+                val e = w.eggs.firstOrNull { it.id == look.id } ?: return@Sheet
+                Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) { app.nightnest.ui.kit.EggPic(e.kind, 150.dp) }
+                val name = when (e.kind) {
+                    "kin" -> tr("Яйцо рода", "Kin egg")
+                    "wander" -> tr("Яйцо странника", "Wanderer's egg")
+                    else -> tr("Яйцо: ", "Egg: ") + Family.of(e.kind).title.lowercase()
+                }
+                Text(name, style = T.title, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(12.dp))
+                FindRow(Ic.CALENDAR, tr("Получено", "Received"), date(e.got, today))
+                when {
+                    e.kind == "kin" -> {
+                        val ps = e.parents.mapNotNull { w.creature(it) }
+                        if (ps.isNotEmpty()) FindRow(Ic.KIN, tr("Родители", "Parents"), ps.joinToString(tr(" и ", " and ")) { it.name }, who = ps.first())
+                    }
+                    e.from == "nap" -> FindRow(Ic.NAP, tr("Откуда", "From"), tr("Принесла дрёма", "A nap brought it"))
+                    e.from == "comeback" -> FindRow(Ic.HOME, tr("Откуда", "From"), tr("Гнездо ждало вас после долгого перерыва", "The nest waited for you after a long break"))
+                    e.from.isNotEmpty() -> {
+                        val p = Places.of(e.from)
+                        FindRow(Ic.MAP, tr("Откуда", "From"), tr(p.ru, p.en))
+                        w.creature(e.by)?.let { FindRow(Ic.TRAVEL, tr("Кто принёс", "Brought by"), it.name, who = it) }
+                    }
+                }
+                Text(tr("Чтобы оно проснулось, вечером нажмите «Укладываться» и выберите его вместо ночного яйца. Утром из него вылупится существо этой семьи, какой бы ни была ночь.", "To wake it, tap «Time for bed» in the evening and pick it instead of the night egg. In the morning a creature of its family hatches, whatever the night was like."),
+                    style = T.small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+            }
+            is Look.OfDecor -> {
+                val d = app.nightnest.domain.Decor.all.getOrNull(look.index) ?: return@Sheet
+                Box(Modifier.fillMaxWidth().height(210.dp), contentAlignment = Alignment.Center) { Pic("decor_${d.index}", Modifier.size(190.dp)) }
+                Text(d.name, style = T.title, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(12.dp))
+                val got = w.decorGot[d.index]
+                if (got == null) FindRow(Ic.CALENDAR, tr("Когда", "When"), tr("Давно – ещё до того, как гнездо стало это записывать", "Long ago – before the nest kept track"))
+                else {
+                    FindRow(Ic.CALENDAR, tr("Когда", "When"), date(got.day, today))
+                    val p = Places.of(got.place)
+                    FindRow(Ic.MAP, tr("Откуда", "From"), tr(p.ru, p.en))
+                    w.creature(got.by)?.let { FindRow(Ic.TRAVEL, tr("Кто принёс", "Brought by"), it.name, who = it) }
+                }
+            }
+            is Look.OfCard -> {
+                val c = w.cards.getOrNull(look.index) ?: return@Sheet
+                val p = Places.of(c.place)
+                Pic("postcard_${p.index}", Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(12.dp)), scale = androidx.compose.ui.layout.ContentScale.Crop)
+                Spacer(Modifier.height(10.dp))
+                Text(tr(p.ru, p.en), style = T.title, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(tr(p.aboutRu, p.aboutEn), style = T.italic, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp))
+                FindRow(Ic.CALENDAR, tr("Пришла", "Arrived"), date(c.day, today))
+                w.creature(c.by)?.let { FindRow(Ic.TRAVEL, tr("Кто прислал", "Sent by"), it.name, who = it) }
+                val more = w.cards.count { it.place == c.place }
+                if (more > 1) Text(tr("Открыток отсюда: $more", "Postcards from here: $more"), style = T.small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            }
+            null -> {}
+        }
+    }
+}
+
+/** One line of a find: an icon, what it is, and – if a creature – its small picture, which opens its card. */
+@Composable
+private fun FindRow(ic: Ic, label: String, value: String, who: Creature? = null) {
+    val today = java.time.LocalDate.now().toEpochDay()
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp))
+            .then(if (who != null) Modifier.clickable { Ui.creature = who.id } else Modifier).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { app.nightnest.ui.kit.Icon(ic, C.cream, 22.dp) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label.uppercase(), style = T.tiny.copy(color = C.faint))
+            Text(value, style = T.ui)
+        }
+        if (who != null) {
+            CreaturePic(who, 44.dp, breathe = false, today = today)
+            Text("›", style = T.title.copy(color = C.faint), modifier = Modifier.padding(start = 4.dp))
+        }
+    }
+}
+
+// ——— the species page ———
+
+@Composable
+fun BoxScope.SpeciesSheet(w: World, store: Store) {
+    val key = Ui.species
+    Sheet(key != null, { Ui.species = null }) {
+        if (key == null) return@Sheet
+        val s = Bestiary.of(key)
+        val mine = w.creatures.filter { it.species == key }
+        val met = mine.isNotEmpty()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Critter(key, Pose.GROWN, 130.dp, silhouette = !met && w.guest?.species != key)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (met || w.guest?.species == key) s.name else "?", style = T.title)
+                Text(s.family.title + when (s.rarity) { Rarity.RARE -> tr(" · редкий", " · rare"); Rarity.UNCOMMON -> tr(" · нечастый", " · uncommon"); else -> "" }, style = T.small)
+                Text(tr("Дар: ", "Gift: ") + s.gift.title, style = T.uiM.copy(color = C.silver), modifier = Modifier.padding(top = 6.dp))
+                Text(s.gift.text, style = T.tiny)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(if (met) s.about else s.hint, style = T.body)
+        if (w.guest?.species == key && w.guest?.stayed == false) {
+            Text(tr("Гостит у вас на этой неделе. Останется после трёх ровных ночей.", "Visiting this week. Stays after three steady nights."), style = T.italic, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (mine.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(tr("Ваши: ${mine.size}", "Yours: ${mine.size}"), style = T.small)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                items(mine, key = { it.id }) { c ->
+                    Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { Ui.species = null; Ui.creature = c.id }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CreaturePic(c, 64.dp, breathe = false)
+                        Text(c.name, style = T.tiny, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ——— one creature ———
+
+@Composable
+fun BoxScope.CreatureSheet(w: World, store: Store) {
+    val id = Ui.creature
+    val c = id?.let { w.creature(it) }
+    var confirmSky by remember(id) { mutableStateOf(false) }
+    var renaming by remember(id) { mutableStateOf(false) }
+    var name by remember(id) { mutableStateOf(c?.name ?: "") }
+    Sheet(c != null, { Ui.creature = null }, scroll = true) {
+        if (c == null) return@Sheet
+        val today = store.today()
+        // ——— who it is ———
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(128.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0x33D4C2F5), Color.Transparent))), contentAlignment = Alignment.Center) {
+                CreaturePic(c, 118.dp, today = today, pose = if (c.trip != null) Pose.TRAVEL else Pose.of(c))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                if (renaming) Field(name, { name = it }, tr("Имя", "Name"), onDone = { store.rename(c.id, name); renaming = false })
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(c.name, style = T.title, maxLines = 1, modifier = Modifier.weight(1f, fill = false).clickable { renaming = true })
+                    Icon(Ic.PEN, C.faint, 13.dp, Modifier.padding(start = 6.dp).clickable { renaming = true })
+                }
+                Text(c.sp.name + " · " + c.sp.family.title, style = T.small.copy(color = C.silver), modifier = Modifier.clickable { Ui.creature = null; Ui.species = c.species })
+                Spacer(Modifier.height(8.dp))
+                Moons(c.stage, progress(c))
+                Text(stageName(c, today), style = T.tiny, modifier = Modifier.padding(top = 4.dp))
+            }
+            if (c.here) Box(Modifier.size(44.dp).clip(CircleShape).clickable { store.fav(c.id) }, contentAlignment = Alignment.Center) {
+                Text(if (c.fav) "★" else "☆", style = T.title.copy(color = if (c.fav) C.silver else C.faint))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        app.nightnest.ui.kit.Tip("creature", tr("Жилец растёт от «своих» ночей, а через год становится старейшиной. В гнезде живут семеро – их дары работают, пока они дома.",
+            "A resident grows from its own kind of night and becomes an elder after a year. Seven live in the nest – their gifts work while they are home."))
+
+        // ——— the gift, the thing that matters most for the nest ———
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x1FD4C2F5))
+            .border(1.dp, Color(0x40D4C2F5), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.STAR, C.silver, 22.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(tr("Дар: ", "Gift: ") + c.sp.gift.title, style = T.uiM.copy(color = C.silver))
+                Text(c.sp.gift.text + if (!c.home || !c.free) tr(" Действует, пока живёт в гнезде.", " Works while it lives in the nest.") else "", style = T.tiny.copy(color = C.cream))
+            }
+        }
+
+        // ——— facts, one per line ———
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val n = w.night(c.born)
+            Fact(Ic.EGG, tr("Вылупление", "Hatched"), date(c.born, today),
+                Moon.name(c.born - 1) + (n?.let { tr(" · после ", " · after ") + dur(it.minutes) + tr(" сна", " of sleep") } ?: ""))
+            val fest = c.festival.takeIf { it.isNotEmpty() }?.let { f -> app.nightnest.domain.Festival.entries.firstOrNull { it.key == f.substringBefore(':') }?.let { it.title + " " + f.substringAfter(':') } }
+            Fact(Ic.SUN, tr("Нрав", "Nature"), Trait.of(c.trait).title, fest?.let { tr("родился в ", "born on ") + it }, highlight = fest != null)
+            val kids = w.creatures.count { c.id in it.parents }
+            val parents = c.parents.mapNotNull { w.creature(it) }
+            if (parents.isNotEmpty() || kids > 0 || c.gen > 1) Fact(Ic.KIN, tr("Род", "Kin"),
+                if (c.gen > 1) tr("${c.gen}-е колено", "generation ${c.gen}") else tr("первое колено", "first generation"),
+                listOfNotNull(
+                    if (parents.isNotEmpty()) tr("от ", "of ") + parents.joinToString(tr(" и ", " and ")) { it.name } else null,
+                    if (kids > 0) tr("детей: $kids", "children: $kids") else null,
+                ).joinToString(" · ").ifEmpty { null })
+            when {
+                !c.here -> Fact(Ic.SKY, tr("Сейчас", "Now"), tr("Звезда над гнездом", "A star over the nest"), tr("с ", "since ") + date(c.star, today))
+                c.trip != null -> { val p = Places.of(c.trip.place); Fact(Ic.TRAVEL, tr("Сейчас", "Now"), tr("В пути: ", "Away: ") + p.name, tr("вернётся ", "back ") + inDays((c.trip.back - today).toInt())) }
+                else -> Fact(Ic.HOME, tr("Сейчас", "Now"), if (c.home && c in Engine.residents(w)) tr("Живёт в гнезде", "Lives in the nest") else tr("Гуляет в долине", "Roams the valley"),
+                    if (c.home && c in Engine.residents(w)) tr("растёт, дар работает", "grows, the gift works")
+                    else tr("не растёт, дар не работает · вернуть можно в любой момент", "doesn't grow, no gift · can come back any time"))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        if (c.here && c.trip == null) Actions(w, store, c, today) { confirmSky = true }
+        if (confirmSky) {
+            Spacer(Modifier.height(10.dp))
+            Text(tr("${c.name} поднимется в небо и станет звездой над гнездом. Вернуть нельзя, но звезда останется навсегда.", "${c.name} will rise into the sky and become a star over the nest. It cannot be undone, but the star stays forever."), style = T.small.copy(color = C.cream))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Ghost(tr("Не сейчас", "Not now"), Modifier.weight(1f)) { confirmSky = false }
+                Btn(tr("Отпустить", "Let go"), Modifier.weight(1f)) { store.toSky(c.id); Ui.creature = null; Ui.toast = tr("Над гнездом зажглась новая звезда.", "A new star lit up over the nest.") }
+            }
+        }
+    }
+}
+
+/** One line of the card: a painted icon, a small label and the value under it. */
+@Composable
+private fun Fact(ic: Ic, label: String, value: String, sub: String?, highlight: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0x1AFFFFFF)), contentAlignment = Alignment.Center) { Icon(ic, C.cream, 17.dp) }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(label.uppercase(), style = T.tiny.copy(color = C.faint))
+            Text(value, style = T.ui.copy(color = if (highlight) C.silver else C.cream))
+            if (!sub.isNullOrEmpty()) Text(sub, style = T.tiny)
+        }
+    }
+}
+
+@Composable
+private fun Actions(w: World, store: Store, c: Creature, today: Long, onSky: () -> Unit) {
+    val inNest = c.home && c in Engine.residents(w)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Tool(Ic.HOME, if (inNest) tr("В долину", "To valley") else tr("В гнездо", "To the nest")) {
+            val before = Engine.residents(w).map { it.id }.toSet()
+            store.setHome(c.id, !inNest)
+            val after = Engine.residents(store.now())
+            val came = after.firstOrNull { it.id !in before && it.id != c.id }
+            val left = w.creatures.firstOrNull { it.id in before && it.id != c.id && after.none { a -> a.id == it.id } }
+            Ui.toast = if (inNest) tr("${c.name} гуляет в долине.", "${c.name} roams the valley.") + (came?.let { tr(" Место в гнезде занимает ${it.name}.", " ${it.name} takes the place in the nest.") } ?: "")
+            else tr("${c.name} теперь в гнезде.", "${c.name} lives in the nest now.") + (left?.let { tr(" ${it.name} уходит гулять в долину.", " ${it.name} goes to roam the valley.") } ?: "")
+        }
+        if (Engine.canTravel(w, c)) Tool(Ic.TRAVEL, tr("В путь", "Journey")) { Ui.sending = c.id; Ui.creature = null; Ui.go(Screen.Map) }
+        if (Engine.canKin(w, c, today)) Tool(Ic.KIN, tr("Свить гнездо", "Nest together")) { Ui.kinFor = c.id }
+        if (c.stage == 2) Tool(Ic.SKY, tr("В небо", "To the sky"), onClick = onSky)
+        Tool(Ic.SHARE, tr("Открытка", "Postcard")) { Ui.postcard = app.nightnest.share.Card.Post.Of(c.id) }
+    }
+    val note = when {
+        c.stage < 2 -> tr("Странствовать и вить гнездо можно, когда подрастёт.", "Journeys and nesting come once it is grown.")
+        !Engine.canKin(w, c, today) && c.sp.family != Family.GREAT -> tr("Свить гнездо снова можно ", "Can nest again ") + inDays((c.kinAt + Engine.kinRest(w) - today).toInt())
+        else -> null
+    }
+    if (note != null) Text(note, style = T.tiny, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+}
+
+@Composable
+private fun Badge(text: String, rare: Boolean = false) {
+    Text(text, style = T.tiny.copy(color = if (rare) C.night else C.cream),
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(if (rare) C.silver else Color(0x22FFFFFF))
+            .border(1.dp, if (rare) C.moonlight else C.edge, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
+}
+
+fun progress(c: Creature): Float = when (c.stage) {
+    0 -> c.growth / Engine.YOUNG.toFloat()
+    1 -> (c.growth - Engine.YOUNG) / (Engine.GROWN - Engine.YOUNG).toFloat()
+    else -> 1f
+}
+
+fun stageName(c: Creature, today: Long): String = when {
+    c.elder(today) -> tr("Старейшина", "Elder")
+    c.stage == 0 -> tr("Малыш", "Little one")
+    c.stage == 1 -> tr("Подросток", "Youngster")
+    else -> tr("Взрослый", "Grown")
+} + " · " + days((today - c.born).toInt().coerceAtLeast(0)) + tr(" от роду", " old")
+
+/** «Вылупился 14 марта 2027 в полнолуние, после 7 ч 50 мин сна». */
+
+// ——— choosing a partner ———
+
+@Composable
+fun BoxScope.KinSheet(w: World, store: Store) {
+    val a = Ui.kinFor?.let { w.creature(it) }
+    Sheet(a != null, { Ui.kinFor = null }) {
+        if (a == null) return@Sheet
+        val today = store.today()
+        val ready = w.creatures.filter { it.id != a.id && Engine.canKin(w, it, today) }
+        Text(tr("С кем ${a.name} совьёт гнездо?", "Who will ${a.name} nest with?"), style = T.title)
+        Text(tr("Появится яйцо рода. Малыш возьмёт вид и нрав одного из родителей. Снова свить гнездо можно через месяц.", "A kin egg appears. The little one takes the species and nature of one of the parents. They can nest again in a month."), style = T.small)
+        Spacer(Modifier.height(10.dp))
+        if (ready.isEmpty()) Text(tr("Сейчас никто не готов: нужны взрослые, которые не вили гнездо последний месяц.", "No one is ready: it takes grown ones who haven't nested this past month."), style = T.italic)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(ready, key = { it.id }) { b ->
+                Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable {
+                    store.kin(a.id, b.id); Ui.kinFor = null; Ui.creature = null
+                    Ui.toast = tr("${a.name} и ${b.name} свили гнездо. Яйцо рода – в корзине.", "${a.name} and ${b.name} nested together. The kin egg is in the basket.")
+                }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CreaturePic(b, 80.dp, breathe = false)
+                    Text(b.name, style = T.tiny, maxLines = 1)
+                    Text(b.sp.name, style = T.tiny.copy(color = C.faint), maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.size(1.dp))
+    }
+}

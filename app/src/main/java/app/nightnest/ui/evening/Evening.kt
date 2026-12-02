@@ -1,0 +1,205 @@
+package app.nightnest.ui.evening
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.nightnest.data.Store
+import app.nightnest.domain.Engine
+import app.nightnest.domain.Family
+import app.nightnest.domain.Season
+import app.nightnest.domain.Step
+import app.nightnest.domain.World
+import app.nightnest.domain.hm
+import app.nightnest.domain.tr
+import app.nightnest.sound.Noise
+import app.nightnest.ui.Screen
+import app.nightnest.ui.Ui
+import app.nightnest.ui.kit.Btn
+import app.nightnest.ui.kit.C
+import app.nightnest.ui.kit.Chip
+import app.nightnest.ui.kit.CreaturePic
+import app.nightnest.ui.kit.EggPic
+import app.nightnest.ui.kit.Ghost
+import app.nightnest.ui.kit.Icon
+import app.nightnest.ui.kit.Ic
+import app.nightnest.ui.kit.Link
+import app.nightnest.ui.kit.Pic
+import app.nightnest.ui.kit.Pose
+import app.nightnest.ui.kit.T
+import app.nightnest.ui.kit.TopBar
+import app.nightnest.ui.kit.velvet
+import java.time.LocalTime
+
+/** The evening: lay an egg, keep a few steps of the ritual, go to bed. */
+@Composable
+fun EveningScreen(store: Store, w: World) {
+    val today = store.today()
+    val ev = w.evening
+    val steps = w.settings.ritual.mapNotNull { Step.of(it) }
+    val done = ev?.ritual ?: emptyList()
+    val chosen = ev?.egg ?: 0L
+    LaunchedEffect(Unit) { if (w.evening == null) store.startEvening(w.eggs.firstOrNull()?.id ?: 0L) }
+
+    Box(Modifier.fillMaxSize()) {
+        Pic("nest_${Season.of(today).key}", Modifier.fillMaxSize(), scale = androidx.compose.ui.layout.ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xCC0B0F1E), Color(0x880B0F1E), Color(0xEE0B0F1E)))))
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp)) {
+            TopBar(tr("Вечер", "Evening"), tr("Обычно вы ложитесь в ", "You usually go to bed at ") + hm(w.settings.bedMin)) { Ui.back() }
+            app.nightnest.ui.kit.Tip("evening", app.nightnest.domain.tr("Выберите яйцо и отметьте, что успели сделать перед сном. Два шага и больше – придёт огонёк.", "Pick an egg and tick what you did before bed. Two steps or more bring a glimmer."))
+            Spacer(Modifier.height(10.dp))
+            Text(tr("Какое яйцо положить в гнездо?", "Which egg goes into the nest?"), style = T.h3)
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { EggChoice("plain", tr("Ночное", "Night egg"), chosen == 0L) { store.layEgg(0) } }
+                items(w.eggs, key = { it.id }) { e ->
+                    val name = when (e.kind) {
+                        "kin" -> tr("Яйцо рода", "Kin egg")
+                        "wander" -> tr("Странника", "Wanderer")
+                        else -> Family.of(e.kind).title
+                    }
+                    EggChoice(e.kind, name, chosen == e.id) { store.layEgg(e.id) }
+                }
+            }
+            Text(
+                if (chosen == 0L) tr("Кто вылупится – решит сама ночь.", "The night itself decides who hatches.")
+                else tr("Семья уже известна, а вид решит ночь.", "The family is known; the night decides the rest."),
+                style = T.tiny, modifier = Modifier.padding(top = 6.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Ритуал", "Ritual"), style = T.h3, modifier = Modifier.weight(1f))
+                Text(tr("${done.size} из ${steps.size}", "${done.size} of ${steps.size}"), style = T.small)
+            }
+            Text(tr("Два шага и больше – и придёт огонёк.", "Two steps or more bring a glimmer."), style = T.tiny)
+            Spacer(Modifier.height(8.dp))
+            for (row in steps.chunked(2)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (s in row) StepTile(s, s.name in done, Modifier.weight(1f)) { store.toggleStep(s.name) }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            Link(tr("Изменить шаги", "Change the steps"), Modifier.align(Alignment.CenterHorizontally)) { Ui.go(Screen.Settings) }
+            Spacer(Modifier.weight(1f))
+            Btn(tr("Ложусь спать", "Going to bed"), Modifier.fillMaxWidth()) {
+                store.goToBed()
+                Ui.replace(Screen.Night)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EggChoice(kind: String, name: String, on: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(78.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Color(0x55D9C8F0) else Color.Transparent)
+            .border(1.dp, if (on) C.moonlight else Color.Transparent, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        EggPic(kind, 50.dp)
+        Text(name, style = T.tiny.copy(color = C.cream), textAlign = TextAlign.Center, maxLines = 2)
+    }
+}
+
+@Composable
+private fun StepTile(s: Step, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 58.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (on) Color(0x66D9C8F0) else Color(0x44101528))
+            .border(1.dp, if (on) C.moonlight else C.edge, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Pic("ritual_${s.index}", Modifier.size(38.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(s.title, style = T.small.copy(color = C.cream), modifier = Modifier.weight(1f), maxLines = 2)
+        if (on) Box(Modifier.size(22.dp).clip(CircleShape).background(C.moonlight), contentAlignment = Alignment.Center) { Icon(Ic.CHECK, C.night, 16.dp) }
+    }
+}
+
+/** Asleep: the screen goes dark and warm; a sound can play and fade. */
+@Composable
+fun NightScreen(store: Store, w: World) {
+    val ctx = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(20_000) } }
+    val fav = Engine.residents(w).firstOrNull()
+    val t = remember(now) { LocalTime.now() }
+    Box(Modifier.fillMaxSize().background(Color(0xFF07090F))) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(40.dp))
+            Text("%d:%02d".format(t.hour, t.minute), style = T.clock.copy(color = Color(0xFF8A7556)))
+            Text(tr("Спокойной ночи", "Good night"), style = T.h3.copy(color = Color(0xFF8A7556)))
+            if (Step.INTENT.name in (w.evening?.ritual ?: emptyList())) Text(
+                tr("Засыпая, повторяйте про себя:\n«Когда мне приснится сон, я замечу, что сплю».",
+                    "As you fall asleep, repeat to yourself:\n“When I dream, I will notice that I'm dreaming.”"),
+                style = T.italic.copy(color = Color(0xFF8E86B0)), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 18.dp, start = 12.dp, end = 12.dp),
+            )
+            app.nightnest.ui.kit.Tip("night", tr("Положите телефон экраном вниз. Утром нажмите «Доброе утро» – время сна запишется само.", "Put the phone face down. In the morning tap «I'm awake» – the sleep time is noted by itself."))
+            Spacer(Modifier.weight(1f))
+            Box(contentAlignment = Alignment.BottomCenter) {
+                if (fav != null) CreaturePic(fav, 150.dp, pose = Pose.ASLEEP)
+            }
+            val eggKind = w.evening?.egg?.let { id -> w.eggs.firstOrNull { it.id == id }?.kind } ?: "plain"
+            EggPic(eggKind, 54.dp, alpha = 0.6f)
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth().velvet(fill = Color(0xCC0E1220)).padding(14.dp)) {
+                Text(tr("Звук на ночь", "A sound for the night"), style = T.small.copy(color = Color(0xFF9C8A6C)))
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (k in Noise.KINDS) Chip(Noise.name(k), Noise.playing == k, Modifier.weight(1f)) {
+                        if (Noise.playing == k) Noise.stop(ctx) else { Noise.start(ctx, k, w.settings.soundMin); store.settings { it.copy(sound = k) } }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Затихнет через", "Fades in"), style = T.tiny, modifier = Modifier.weight(1f))
+                    for (m in listOf(15, 30, 60)) Chip("$m", w.settings.soundMin == m) {
+                        store.settings { it.copy(soundMin = m) }
+                        if (Noise.playing.isNotEmpty()) Noise.start(ctx, Noise.playing, m)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Ghost(tr("Доброе утро", "I'm awake"), Modifier.fillMaxWidth(), color = Color(0xFFBFA37A)) {
+                Noise.stop(ctx)
+                Ui.replace(Screen.Morning)
+            }
+            Link(tr("Ещё не сплю", "Not asleep yet"), color = Color(0xFF8A7556)) {
+                store.notYet(); Noise.stop(ctx); Ui.home()
+            }
+        }
+    }
+}
