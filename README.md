@@ -25,6 +25,7 @@ In the evening you lay an egg in the nest and go to bed. In the morning you note
 - **Postcards.** Share a resident or your week of sleep as a postcard.
 - **Naps.** The timer is set in the phone's clock, and every third nap brings a dozer egg.
 - **No rush, no blame.** A week short of sleep brings fog over the nest; a couple of good nights clear it. There is a mode for shift work.
+- **Lingvale.** The residents also live in the Lingvale village, in the Roost.
 - A «?» with explanations on every screen. No account, no ads, no internet; everything stays on the phone, and the nest can be saved to a file. English and Russian.
 
 <p align="center">

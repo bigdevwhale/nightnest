@@ -46,6 +46,13 @@
                 android:resource="@xml/share_paths" />
         </provider>
 
+        <!-- Lingvale, the village of all the -ling pets, reads the residents and the nights from here; it checks who asks. -->
+        <provider
+            android:name=".bridge.VillageProvider"
+            android:authorities="${applicationId}.village"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
         <service
             android:name=".sound.Noise"
             android:exported="false"

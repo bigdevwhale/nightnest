@@ -6,6 +6,15 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.1.0] - 2026-12-02
+
+### Added
+- **Lingvale**: the residents move into the village, into the Roost. Lingvale sees the residents, how grown they are and who is away on a journey, the nights and naps with their length, and can move the copy of the nest to another phone. Dreams are not shown to it.
+
+<!-- tg
+Жильцы гнезда переезжают в деревню Lingvale: там у них Гнездовье.
+-->
+
 ## [1.0.0] - 2026-12-02
 
 First release.
