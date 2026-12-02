@@ -18,7 +18,7 @@ In the evening you lay an egg in the nest and go to bed. In the morning you note
 
 - **355 creatures in eight night families.** Every kind of night has its own: a steady bedtime, enough sleep, an evening ritual, a dream written down, a late but calm night, a daytime nap, a hard night and a lucid dream. Species you haven't met yet hatch first.
 - **Evening.** Pick an egg and go through a short ritual: caffeine-free tea, phone away, dim lights, a paper book. Rain, surf or wind noise can play – made on the phone itself, fading out at the end. A reminder comes half an hour before bedtime.
-- **Morning.** Sleep times can fill in by themselves: the app takes the longest stretch the screen was off. Write down a dream and what it was about; if in the dream you knew you were dreaming, mark it lucid – clearlings come for those nights.
+- **Morning.** Sleep times can fill in by themselves: from Health Connect, where a watch, a band or a sleep app keeps them, or from the longest stretch the screen was off. Write down a dream and what it was about; if in the dream you knew you were dreaming, mark it lucid – clearlings come for those nights.
 - **Residents.** Each has a nature and a gift. They grow, go on journeys and come back with postcards, trinkets and eggs. Two residents can have young.
 - **Dream islands.** Written dreams build a map: water, home, road, flight and more.
 - **The sky.** 57 constellations light up for nights, dreams and creatures found. Statistics live there too: how long you sleep, when you go to bed, how steady your routine is.

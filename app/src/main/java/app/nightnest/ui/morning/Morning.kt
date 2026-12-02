@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.nightnest.data.HealthSleep
 import app.nightnest.data.SleepGuess
 import app.nightnest.data.Store
 import app.nightnest.domain.Colour
@@ -100,6 +101,12 @@ fun MorningScreen(store: Store, w: World) {
     val auto = remember { if (w.settings.auto && (w.evening?.bed ?: 0L) == 0L) SleepGuess.guess(ctx, today) else null }
     var bed by remember { mutableLongStateOf(auto?.first ?: gb) }
     var wake by remember { mutableLongStateOf(auto?.second ?: gw) }
+    // Health Connect answers a moment later; it fills the times in unless they were already changed by hand.
+    var hand by remember { mutableStateOf(false) }
+    var fromHealth by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (w.settings.health) HealthSleep(ctx).night(today)?.let { (b, e) -> if (!hand) { bed = b; wake = e; fromHealth = true } }
+    }
     var quality by remember { mutableIntStateOf(0) }
     var feel by remember { mutableIntStateOf(0) }
     var ritual by remember { mutableStateOf(w.evening?.ritual ?: emptyList()) }
@@ -132,14 +139,14 @@ fun MorningScreen(store: Store, w: World) {
                 Column(Modifier.fillMaxWidth().velvet(20.dp).padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TimeBox(tr("Легли", "Bed"), Engine.clock(bed), Modifier.weight(1f),
-                            onMinus = { bed -= 600_000L }, onPlus = { bed += 600_000L }) { editing = "bed" }
+                            onMinus = { hand = true; bed -= 600_000L }, onPlus = { hand = true; bed += 600_000L }) { editing = "bed" }
                         Spacer(Modifier.width(10.dp))
                         TimeBox(tr("Встали", "Up"), Engine.clock(wake), Modifier.weight(1f),
-                            onMinus = { wake -= 600_000L }, onPlus = { wake += 600_000L }) { editing = "wake" }
+                            onMinus = { hand = true; wake -= 600_000L }, onPlus = { hand = true; wake += 600_000L }) { editing = "wake" }
                     }
                     val mins = ((wake - bed) / 60_000L).toInt()
                     Text(
-                        tr("Сон: ", "Sleep: ") + dur(mins.coerceAtLeast(0)) + (if (auto != null) tr(" · по экрану телефона", " · from the phone's screen") else ""),
+                        tr("Сон: ", "Sleep: ") + dur(mins.coerceAtLeast(0)) + when { fromHealth -> tr(" · из Health Connect", " · from Health Connect"); auto != null -> tr(" · по экрану телефона", " · from the phone's screen"); else -> "" },
                         style = T.small, modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally),
                     )
                 }
@@ -200,7 +207,7 @@ fun MorningScreen(store: Store, w: World) {
                 Btn(if (dream.isBlank()) tr("Разбудить яйцо", "Wake the egg") else tr("Записать сон и разбудить яйцо", "Save the dream and wake the egg"), Modifier.fillMaxWidth()) {
                     Ui.report = store.morning(
                         Morning(bed, wake, quality, if (feel == 0) 3 else feel, dream, if (dream.isBlank()) emptyList() else tags, ritual, lucid = lucid,
-                            source = when { auto != null -> "screen"; (w.evening?.bed ?: 0L) > 0 -> "evening"; else -> "hand" }),
+                            source = when { fromHealth -> "health"; auto != null -> "screen"; (w.evening?.bed ?: 0L) > 0 -> "evening"; else -> "hand" }),
                         today,
                     )
                     Ui.replace(Screen.Hatch)
@@ -214,6 +221,7 @@ fun MorningScreen(store: Store, w: World) {
         editing?.let { which ->
             val cur = if (which == "bed") bed else wake
             TimeDialog(if (which == "bed") tr("Во сколько легли", "Went to bed at") else tr("Во сколько встали", "Got up at"), Engine.clock(cur), { editing = null }) { m ->
+                hand = true
                 if (which == "bed") bed = Engine.at(today - 1, 0) + Engine.eve(m) * 60_000L
                 else wake = Engine.at(today, m)
                 editing = null

@@ -104,6 +104,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.work)
     implementation(libs.kotlinx.serialization)
+    implementation(libs.androidx.health.connect)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

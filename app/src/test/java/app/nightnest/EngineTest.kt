@@ -21,6 +21,20 @@ class EngineTest {
     private fun night(w: World, day: Long, bedMin: Int, length: Int, q: Int = 4, dream: String = "", ritual: List<String> = emptyList(), lucid: Boolean = false) =
         Engine.morning(w, Morning(Engine.at(day - 1, 0) + bedMin * 60_000L, Engine.at(day - 1, 0) + (bedMin + length) * 60_000L, q, q, dream, ritual = ritual, lucid = lucid), day).first
 
+    @Test fun healthNightJoinsWakingsAndAppsAndSkipsNaps() {
+        fun t(day: Long, h: Int, m: Int = 0) = Engine.at(day, h * 60 + m)
+        val sessions = listOf(
+            t(today - 1, 13) to t(today - 1, 14),          // yesterday's nap: outside the night
+            t(today - 1, 23, 30) to t(today, 3),            // the watch
+            t(today - 1, 23, 40) to t(today, 2, 50),        // a sleep app, the same night
+            t(today, 3, 40) to t(today, 7, 15),             // back asleep after a waking
+            t(today, 13, 30) to t(today, 15),               // a nap today, clipped and too short
+        )
+        assertEquals(t(today - 1, 23, 30) to t(today, 7, 15), Engine.healthNight(sessions, today))
+        assertEquals(null, Engine.healthNight(listOf(t(today, 1) to t(today, 1, 40)), today))
+        assertEquals(null, Engine.healthNight(emptyList(), today))
+    }
+
     @Test fun steadyNightHatchesALune() {
         var w = World(settings = Settings(bedMin = 23 * 60, target = 480, onboarded = true))
         w = night(w, today, 23 * 60 + 10, 400)

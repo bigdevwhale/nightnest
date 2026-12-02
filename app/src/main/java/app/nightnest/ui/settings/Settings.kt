@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.nightnest.BuildConfig
 import app.nightnest.currentLanguage
+import app.nightnest.data.HealthSleep
 import app.nightnest.data.SleepGuess
 import app.nightnest.data.Store
 import app.nightnest.domain.Step
@@ -93,6 +94,11 @@ fun SettingsScreen(store: Store, w: World) {
             .onSuccess { Ui.toast = tr("Копия гнезда сохранена", "A copy of the nest is saved") }
     }
     val notes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val health = remember { HealthSleep(ctx) }
+    val askHealth = rememberLauncherForActivityResult(HealthSleep.requestContract()) { got ->
+        if (HealthSleep.READ in got) store.settings { it.copy(health = true) }
+        else Ui.toast = tr("Health Connect не разрешил читать сон", "Health Connect didn't allow reading sleep")
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull().orEmpty()
@@ -135,6 +141,20 @@ fun SettingsScreen(store: Store, w: World) {
                     s.auto) { on ->
                     store.settings { it.copy(auto = on) }
                     if (on && !SleepGuess.allowed(ctx)) runCatching { ctx.startActivity(Intent(SysSettings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+                Toggle(tr("Сон из Health Connect", "Sleep from Health Connect"),
+                    tr("Утром время возьмётся из того, что записали часы, браслет или приложение сна: Samsung Health, Mi Fitness, Zepp Life, Fitbit, Sleep as Android. Читается только сон; ничего не покидает телефон.",
+                        "In the morning the times come from what a watch, a band or a sleep app recorded: Samsung Health, Mi Fitness, Zepp Life, Fitbit, Sleep as Android. Only sleep is read; nothing leaves the phone."),
+                    s.health) { on ->
+                    if (!on) store.settings { it.copy(health = false) }
+                    else when {
+                        health.available -> askHealth.launch(setOf(HealthSleep.READ))
+                        health.installable -> {
+                            Ui.toast = tr("Сначала установите или обновите Health Connect", "Install or update Health Connect first")
+                            runCatching { ctx.startActivity(health.storeIntent()) }
+                        }
+                        else -> Ui.toast = tr("На этом телефоне нет Health Connect", "There's no Health Connect on this phone")
+                    }
                 }
 
                 Section(tr("Язык", "Language"))

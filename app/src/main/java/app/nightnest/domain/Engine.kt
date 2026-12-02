@@ -470,6 +470,24 @@ object Engine {
         return bed to wake.coerceAtLeast(bed + 30 * 60_000L)
     }
 
+    /**
+     * Last night out of sleep sessions (start to end, epoch millis), as a watch or a sleep app writes them:
+     * overlapping sessions from several apps and short wakings up to an hour apart join into one stretch,
+     * clipped to 18:00 the evening before .. 14:00 on [today]; the longest stretch of an hour or more wins.
+     */
+    fun healthNight(sessions: List<Pair<Long, Long>>, today: Long): Pair<Long, Long>? {
+        val from = at(today - 1, 18 * 60)
+        val to = at(today, 14 * 60)
+        val spans = sessions.map { (a, b) -> maxOf(a, from) to minOf(b, to) }.filter { it.second > it.first }.sortedBy { it.first }
+        val joined = mutableListOf<Pair<Long, Long>>()
+        for (s in spans) {
+            val last = joined.lastOrNull()
+            if (last != null && s.first - last.second <= 3_600_000L) joined[joined.size - 1] = last.first to maxOf(last.second, s.second)
+            else joined += s
+        }
+        return joined.filter { it.second - it.first >= 3_600_000L }.maxByOrNull { it.second - it.first }
+    }
+
     /** Which morning a night that started now would end on. */
     fun morningOf(t: Long): Long { val d = dayOf(t); return if (clock(t) >= 12 * 60) d + 1 else d }
 

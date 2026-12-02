@@ -18,7 +18,7 @@ data class Night(
     val ritual: List<String> = emptyList(),
     /** The creature that hatched that morning. */
     val hatched: Long = 0,
-    /** hand · evening (the "going to bed" button) · screen (guessed from the phone's screen). */
+    /** hand · evening (the "going to bed" button) · screen (guessed from the phone's screen) · health (from Health Connect). */
     val source: String = "hand",
     /** A lucid dream: in the dream it was clear that it was a dream. */
     val lucid: Boolean = false,
@@ -108,6 +108,8 @@ data class Settings(
     val remind: Boolean = true,
     /** Guess bed and wake times from the phone's screen (usage access). */
     val auto: Boolean = false,
+    /** Take bed and wake times from Health Connect's sleep sessions (a watch, a band, a sleep app). */
+    val health: Boolean = false,
     val sound: String = "rain",
     val soundMin: Int = 30,
     val onboarded: Boolean = false,

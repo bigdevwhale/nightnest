@@ -3,6 +3,7 @@
 Nightnest has no account, no ads, no analytics and no internet access. Your nights, dreams and residents stay on your phone, in the app's own storage. Android's backup may keep a copy, as with any app, if you turned it on. A copy of the nest you save to a file goes only where you put it.
 
 - **Usage access** (optional, off by default). If you turn on «Guess sleep from the screen», the app reads when the screen was off overnight to suggest your sleep times. Only those times are used, and they never leave the phone.
+- **Health Connect: sleep** (optional, off by default). If you turn on «Sleep from Health Connect» and allow it there, the app reads last night's sleep sessions – when they began and ended – that a watch, a band or a sleep app put into Health Connect, to fill in your sleep times in the morning. It reads only sleep, only while the app is open, writes nothing to Health Connect, and the times never leave the phone. You can withdraw the permission at any time in Health Connect. The use of information received from Health Connect adheres to the [Health Connect Permissions policy](https://support.google.com/googleplay/android-developer/answer/12991134), including the Limited Use requirements.
 - **Notifications** – the evening reminder, once, half an hour before bedtime, and the sleep noise while it plays.
 - **Alarms** – a nap timer is set in your phone's clock app when you ask for one.
 - **Postcards** are images made on the phone; they go only where you share them.

@@ -6,6 +6,16 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.2.0] - 2026-12-02
+
+### Added
+- **Sleep from Health Connect** (Settings → Reminders, off by default). In the morning the bed and wake times come from what a watch, a band or a sleep app recorded – Samsung Health, Mi Fitness, Zepp Life, Fitbit, Sleep as Android. Overlapping records from several apps and short wakings in the night join into one night; naps are left out. Only sleep is read, only while the app is open.
+
+<!-- tg
+Время сна теперь можно брать из Health Connect: туда его записывают часы, браслеты и приложения сна.
+Включается в настройках, по умолчанию выключено.
+-->
+
 ## [1.1.0] - 2026-12-02
 
 ### Added
