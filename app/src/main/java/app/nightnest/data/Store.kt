@@ -5,8 +5,10 @@ import app.nightnest.domain.Creature
 import app.nightnest.domain.Egg
 import app.nightnest.domain.Engine
 import app.nightnest.domain.Evening
+import app.nightnest.domain.Factor
 import app.nightnest.domain.Morning
 import app.nightnest.domain.Night
+import app.nightnest.domain.Own
 import app.nightnest.domain.Place
 import app.nightnest.domain.Report
 import app.nightnest.domain.Settings
@@ -73,6 +75,48 @@ class Store(private val ctx: Context, private val scope: CoroutineScope) {
     fun tick() = update { Engine.tick(it, today()) }
 
     fun settings(change: (Settings) -> Settings) = update { it.copy(settings = change(it.settings)) }
+
+    /** Adds a ritual step of your own and switches it on; returns its key, or null for empty words. */
+    fun addOwnStep(text: String, icon: String = ""): String? {
+        if (text.isBlank()) return null
+        val k = Own.key(text)
+        settings { s ->
+            s.copy(ownSteps = if (k in s.ownSteps) s.ownSteps else s.ownSteps + k, ritual = if (k in s.ritual) s.ritual else s.ritual + k,
+                ownIcons = if (icon.isBlank()) s.ownIcons - k else s.ownIcons + (k to icon))
+        }
+        return k
+    }
+
+    /** Renames a step of your own and sets its icon. The nights that kept it follow the new name. */
+    fun editOwnStep(old: String, text: String, icon: String) {
+        if (text.isBlank()) return
+        val k = Own.key(text)
+        fun swap(l: List<String>) = l.map { if (it == old) k else it }.distinct()
+        update { w ->
+            val s = w.settings
+            w.copy(
+                settings = s.copy(ownSteps = swap(s.ownSteps), ritual = swap(s.ritual),
+                    ownIcons = (s.ownIcons - old).let { if (icon.isBlank()) it else it + (k to icon) }),
+                nights = if (k == old) w.nights else w.nights.map { n -> if (old in n.ritual) n.copy(ritual = swap(n.ritual)) else n },
+                evening = w.evening?.let { e -> e.copy(ritual = swap(e.ritual)) },
+            )
+        }
+    }
+
+    /** Forgets a step of your own. Nights that kept it still remember it by its words. */
+    fun removeOwnStep(key: String) = settings { s -> s.copy(ownSteps = s.ownSteps - key, ritual = s.ritual - key, ownIcons = s.ownIcons - key) }
+
+    /** Adds a factor of your own; returns its key, or null for empty words. */
+    fun addOwnFactor(text: String): String? {
+        if (text.isBlank()) return null
+        val k = Own.key(text)
+        // words that name a factor already on the list pick that one
+        Factor.entries.firstOrNull { f -> listOf(f.ru, f.en).any { it.equals(Own.text(k), ignoreCase = true) } }?.let { return it.name }
+        settings { s -> if (k in s.ownFactors) s else s.copy(ownFactors = s.ownFactors + k) }
+        return k
+    }
+
+    fun removeOwnFactor(key: String) = settings { s -> s.copy(ownFactors = s.ownFactors - key) }
 
     fun startEvening(egg: Long) = update { it.copy(evening = Evening(today(), egg = egg, ritual = it.evening?.ritual ?: emptyList())) }
 

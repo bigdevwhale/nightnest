@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +43,7 @@ import app.nightnest.domain.Engine
 import app.nightnest.domain.Family
 import app.nightnest.domain.Season
 import app.nightnest.domain.Step
+import app.nightnest.domain.stepTitle
 import app.nightnest.domain.World
 import app.nightnest.domain.hm
 import app.nightnest.domain.tr
@@ -68,7 +71,7 @@ import java.time.LocalTime
 fun EveningScreen(store: Store, w: World) {
     val today = store.today()
     val ev = w.evening
-    val steps = w.settings.ritual.mapNotNull { Step.of(it) }
+    val steps = w.settings.ritual
     val done = ev?.ritual ?: emptyList()
     val chosen = ev?.egg ?: 0L
     LaunchedEffect(Unit) { if (w.evening == null) store.startEvening(w.eggs.firstOrNull()?.id ?: 0L) }
@@ -99,6 +102,7 @@ fun EveningScreen(store: Store, w: World) {
                 style = T.tiny, modifier = Modifier.padding(top = 6.dp),
             )
             Spacer(Modifier.height(16.dp))
+          Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Ритуал", "Ritual"), style = T.h3, modifier = Modifier.weight(1f))
                 Text(tr("${done.size} из ${steps.size}", "${done.size} of ${steps.size}"), style = T.small)
@@ -107,12 +111,12 @@ fun EveningScreen(store: Store, w: World) {
             Spacer(Modifier.height(8.dp))
             for (row in steps.chunked(2)) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (s in row) StepTile(s, s.name in done, Modifier.weight(1f)) { store.toggleStep(s.name) }
+                    for (k in row) StepTile(k, w.settings.ownIcons, k in done, Modifier.weight(1f)) { store.toggleStep(k) }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Link(tr("Изменить шаги", "Change the steps"), Modifier.align(Alignment.CenterHorizontally)) { Ui.go(Screen.Settings) }
-            Spacer(Modifier.weight(1f))
+            Link(tr("Настроить ритуал", "Set up the ritual"), Modifier.align(Alignment.CenterHorizontally)) { Ui.go(Screen.Ritual) }
+          }
             Btn(tr("Ложусь спать", "Going to bed"), Modifier.fillMaxWidth()) {
                 store.goToBed()
                 Ui.replace(Screen.Night)
@@ -134,7 +138,7 @@ private fun EggChoice(kind: String, name: String, on: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun StepTile(s: Step, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun StepTile(key: String, icons: Map<String, String>, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier.heightIn(min = 58.dp).clip(RoundedCornerShape(16.dp))
             .background(if (on) Color(0x66D9C8F0) else Color(0x44101528))
@@ -142,9 +146,9 @@ private fun StepTile(s: Step, on: Boolean, modifier: Modifier, onClick: () -> Un
             .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Pic("ritual_${s.index}", Modifier.size(38.dp))
+        app.nightnest.ui.kit.StepIcon(key, icons, 38.dp)
         Spacer(Modifier.width(8.dp))
-        Text(s.title, style = T.small.copy(color = C.cream), modifier = Modifier.weight(1f), maxLines = 2)
+        Text(stepTitle(key), style = T.small.copy(color = C.cream), modifier = Modifier.weight(1f), maxLines = 2)
         if (on) Box(Modifier.size(22.dp).clip(CircleShape).background(C.moonlight), contentAlignment = Alignment.Center) { Icon(Ic.CHECK, C.night, 16.dp) }
     }
 }

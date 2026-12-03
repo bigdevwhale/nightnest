@@ -41,7 +41,10 @@ import app.nightnest.domain.DreamTag
 import app.nightnest.domain.Engine
 import app.nightnest.domain.Family
 import app.nightnest.domain.Night
+import app.nightnest.domain.Latency
 import app.nightnest.domain.Step
+import app.nightnest.domain.factorTitle
+import app.nightnest.domain.stepTitle
 import app.nightnest.domain.World
 import app.nightnest.domain.dreamsN
 import app.nightnest.domain.dur
@@ -180,6 +183,60 @@ fun StatsBody(store: Store, w: World) {
                         }
                     }
                 }
+                // ——— falling asleep ———
+                item {
+                    val noted = ns.filter { it.latency >= 0 }
+                    if (noted.isNotEmpty()) {
+                        Section(tr("Засыпание", "Falling asleep"), tr("Как быстро вы засыпаете – по утренним отметкам.", "How soon you fall asleep – from your morning notes."))
+                        val by = Latency.CHOICES.map { m -> m to noted.count { Latency.title(it.latency) == Latency.title(m) } }
+                        val most = by.maxOf { it.second }.coerceAtLeast(1)
+                        for ((m, c) in by) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                            Text(Latency.title(m), style = T.small.copy(color = C.cream), modifier = Modifier.width(110.dp))
+                            Line(c / most.toFloat(), Modifier.weight(1f))
+                            Text("$c", style = T.small.copy(color = C.cream), textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
+                        }
+                        val withR = noted.filter { it.ritual.size >= 2 }.map { it.latency }
+                        val without = noted.filter { it.ritual.size < 2 }.map { it.latency }
+                        if (withR.size >= 3 && without.size >= 3) {
+                            val d = (without.average() - withR.average()).roundToInt()
+                            Text(
+                                if (abs(d) < 5) tr("С ритуалом и без вы засыпаете примерно одинаково.", "You fall asleep about as soon with the ritual as without.")
+                                else if (d > 0) tr("После ритуала вы засыпаете примерно на $d мин быстрее.", "After the ritual you fall asleep about $d min sooner.")
+                                else tr("После ритуала вы засыпаете примерно на ${-d} мин дольше.", "After the ritual it takes you about ${-d} min longer."),
+                                style = T.small.copy(color = C.cream), modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                    }
+                }
+                // ——— what got in the way ———
+                item {
+                    val touched = ns.filter { it.factors.isNotEmpty() }
+                    if (touched.isNotEmpty()) {
+                        Section(tr("Что мешало спать", "What got in the way"), tr("Сколько ночей и как они прошли.", "How many nights, and how they went."))
+                        val counts = ns.flatMap { it.factors }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(6)
+                        val top = counts.first().value
+                        for ((k, c) in counts) {
+                            val q = ns.filter { k in it.factors }.map { it.quality }.average().roundToInt().coerceIn(1, 5)
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                                MoonPhase(q / 10.0, Modifier.size(18.dp), glow = false)
+                                Spacer(Modifier.width(8.dp))
+                                Text(factorTitle(k), style = T.small.copy(color = C.cream), maxLines = 1, modifier = Modifier.width(140.dp))
+                                Line(c / top.toFloat(), Modifier.weight(1f))
+                                Text("$c", style = T.small.copy(color = C.cream), textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
+                            }
+                        }
+                        val clean = ns.filter { it.factors.isEmpty() }
+                        if (clean.size >= 3) {
+                            val a = clean.map { it.quality }.average().roundToInt().coerceIn(1, 5)
+                            val b = touched.map { it.quality }.average().roundToInt().coerceIn(1, 5)
+                            Text(
+                                tr("Когда ничего не мешает, ночь обычно «${QUALITY[a - 1]}», а с помехами – «${QUALITY[b - 1]}».",
+                                    "When nothing gets in the way, a night is usually “${QUALITY[a - 1]}”; with something in the way – “${QUALITY[b - 1]}”."),
+                                style = T.small.copy(color = C.cream), modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                    }
+                }
                 // ——— the ritual ———
                 item {
                     Section(tr("Вечерний ритуал", "Evening ritual"))
@@ -200,11 +257,10 @@ fun StatsBody(store: Store, w: World) {
                     val steps = ns.flatMap { it.ritual }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(5)
                     val top = steps.firstOrNull()?.value ?: 1
                     for ((k, c) in steps) {
-                        val st = Step.entries.firstOrNull { it.name == k } ?: continue
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-                            Pic("ritual_${st.index}", Modifier.size(22.dp))
+                            app.nightnest.ui.kit.StepIcon(k, s.ownIcons, 22.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text(st.title, style = T.small.copy(color = C.cream), maxLines = 1, modifier = Modifier.width(150.dp))
+                            Text(stepTitle(k), style = T.small.copy(color = C.cream), maxLines = 1, modifier = Modifier.width(150.dp))
                             Line(c / top.toFloat(), Modifier.weight(1f))
                             Text("$c", style = T.small.copy(color = C.cream), textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
                         }

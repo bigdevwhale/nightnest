@@ -6,6 +6,8 @@ import app.nightnest.domain.Lang
 import app.nightnest.domain.Morning
 import app.nightnest.domain.Places
 import app.nightnest.domain.Settings
+import app.nightnest.domain.Factor
+import app.nightnest.domain.Latency
 import app.nightnest.domain.Step
 import app.nightnest.domain.World
 import kotlin.random.Random
@@ -60,7 +62,11 @@ object Demo {
             val tags = DreamTag.guess(dream).map { it.name }
             val egg = if (rnd.nextFloat() < 0.4f) w.eggs.firstOrNull()?.id ?: 0L else 0L
             val lucid = dream.isNotEmpty() && rnd.nextFloat() < 0.12f
-            w = Engine.morning(w, Morning(bed, wake, quality, quality, dream, tags, ritual, egg, lucid = lucid), day, rnd).first
+            // a separate dice, so the rest of the demo's years stay as they were
+            val x = kotlin.random.Random(day)
+            val latency = if (x.nextFloat() < 0.7f) Latency.CHOICES[(if (ritual.isEmpty()) 1 else 0) + x.nextInt(4)] else Latency.NONE
+            val factors = if (quality <= 2 && x.nextFloat() < 0.6f) listOf(Factor.entries.random(x).name) else emptyList()
+            w = Engine.morning(w, Morning(bed, wake, quality, quality, dream, tags, ritual, egg, lucid = lucid, latency = latency, factors = factors), day, rnd).first
             if (rnd.nextFloat() < 0.12f) w = Engine.nap(w, listOf(20, 30, 45).random(rnd), day).first
             // journeys now and then
             if (rnd.nextFloat() < 0.12f) {

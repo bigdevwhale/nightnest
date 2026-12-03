@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,7 +63,10 @@ import app.nightnest.domain.Constellations
 import app.nightnest.domain.DreamTag
 import app.nightnest.domain.Engine
 import app.nightnest.domain.Morning
-import app.nightnest.domain.Step
+import app.nightnest.domain.Factor
+import app.nightnest.domain.Latency
+import app.nightnest.domain.Own
+import app.nightnest.domain.stepTitle
 import app.nightnest.domain.Trait
 import app.nightnest.domain.World
 import app.nightnest.domain.dur
@@ -68,6 +74,7 @@ import app.nightnest.domain.hm
 import app.nightnest.domain.tr
 import app.nightnest.ui.Screen
 import app.nightnest.ui.Ui
+import app.nightnest.ui.kit.AddChip
 import app.nightnest.ui.kit.Btn
 import app.nightnest.ui.kit.C
 import app.nightnest.ui.kit.Chip
@@ -110,6 +117,8 @@ fun MorningScreen(store: Store, w: World) {
     var quality by remember { mutableIntStateOf(0) }
     var feel by remember { mutableIntStateOf(0) }
     var ritual by remember { mutableStateOf(w.evening?.ritual ?: emptyList()) }
+    var latency by remember { mutableIntStateOf(Latency.NONE) }
+    var factors by remember { mutableStateOf(listOf<String>()) }
     var page by remember { mutableIntStateOf(0) }
     var dream by remember { mutableStateOf("") }
     var lucid by remember { mutableStateOf(false) }
@@ -128,14 +137,15 @@ fun MorningScreen(store: Store, w: World) {
     Box(Modifier.fillMaxSize()) {
         Pic("bg_morning", Modifier.fillMaxSize(), scale = androidx.compose.ui.layout.ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66161433), Color(0x22161433), Color(0xDD161433)))))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 18.dp, vertical = 8.dp)) {
             TopBar(tr("Доброе утро", "Good morning"), if (page == 0) tr("Как прошла ночь?", "How was the night?") else tr("Что снилось?", "What did you dream?")) {
                 if (page == 1) page = 0 else Ui.back()
             }
             if (page == 0) app.nightnest.ui.kit.Tip("morning", tr("Время подставлено само – поправьте, если не так. Чем честнее ночь, тем точнее, кто вылупится.", "The times are filled in – fix them if they're off. The truer the night, the truer who hatches."))
             else app.nightnest.ui.kit.Tip("dream", tr("Сон можно записать или наговорить. Из каждого записанного сна вырастает остров.", "Write the dream down or say it aloud. Every dream written grows an island."))
-            Spacer(Modifier.weight(0.3f))
+            Spacer(if (page == 0) Modifier.height(8.dp) else Modifier.weight(0.3f))
             if (page == 0) {
+              Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Column(Modifier.fillMaxWidth().velvet(20.dp).padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TimeBox(tr("Легли", "Bed"), Engine.clock(bed), Modifier.weight(1f),
@@ -149,6 +159,8 @@ fun MorningScreen(store: Store, w: World) {
                         tr("Сон: ", "Sleep: ") + dur(mins.coerceAtLeast(0)) + when { fromHealth -> tr(" · из Health Connect", " · from Health Connect"); auto != null -> tr(" · по экрану телефона", " · from the phone's screen"); else -> "" },
                         style = T.small, modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally),
                     )
+                    Text(tr("Как быстро уснули?", "How soon did you fall asleep?"), style = T.small, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                    LatencyChips(latency) { latency = it }
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(tr("Как спалось?", "How did you sleep?"), style = T.h3)
@@ -163,14 +175,16 @@ fun MorningScreen(store: Store, w: World) {
                 }
                 Text(tr("Как самочувствие?", "How do you feel now?"), style = T.h3, modifier = Modifier.padding(top = 6.dp))
                 Wrap(Modifier.padding(vertical = 6.dp)) { for (f in 1..5) Chip(FEEL[f - 1], feel == f) { feel = f } }
-                val steps = w.settings.ritual.mapNotNull { Step.of(it) }
+                val steps = w.settings.ritual
                 if (steps.isNotEmpty()) {
                     Text(tr("Вечером было:", "Last evening:"), style = T.small, modifier = Modifier.padding(top = 8.dp))
                     Wrap(Modifier.padding(vertical = 6.dp)) {
-                        for (s in steps) Chip(s.title, s.name in ritual) { ritual = if (s.name in ritual) ritual - s.name else ritual + s.name }
+                        for (k in steps) Chip(stepTitle(k), k in ritual) { ritual = if (k in ritual) ritual - k else ritual + k }
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                FactorBlock(store, w, factors, open = quality in 1..2) { factors = it }
+                Spacer(Modifier.height(12.dp))
+              }
                 Btn(tr("Дальше", "Next"), Modifier.fillMaxWidth(), enabled = quality > 0 && wake > bed) { page = 1 }
             } else {
                 Field(dream, { dream = it }, tr("Расскажите сон своими словами…", "Tell the dream in your own words…"), Modifier.fillMaxWidth().height(170.dp), single = false, lines = 7)
@@ -207,13 +221,14 @@ fun MorningScreen(store: Store, w: World) {
                 Btn(if (dream.isBlank()) tr("Разбудить яйцо", "Wake the egg") else tr("Записать сон и разбудить яйцо", "Save the dream and wake the egg"), Modifier.fillMaxWidth()) {
                     Ui.report = store.morning(
                         Morning(bed, wake, quality, if (feel == 0) 3 else feel, dream, if (dream.isBlank()) emptyList() else tags, ritual, lucid = lucid,
+                            latency = latency, factors = factors,
                             source = when { fromHealth -> "health"; auto != null -> "screen"; (w.evening?.bed ?: 0L) > 0 -> "evening"; else -> "hand" }),
                         today,
                     )
                     Ui.replace(Screen.Hatch)
                 }
                 if (dream.isBlank() && !lucid) Link(tr("Сон не помню", "I don't remember"), Modifier.align(Alignment.CenterHorizontally)) {
-                    Ui.report = store.morning(Morning(bed, wake, quality, if (feel == 0) 3 else feel, ritual = ritual), today)
+                    Ui.report = store.morning(Morning(bed, wake, quality, if (feel == 0) 3 else feel, ritual = ritual, latency = latency, factors = factors), today)
                     Ui.replace(Screen.Hatch)
                 }
             }
@@ -364,5 +379,43 @@ private fun Cracks(n: Int, modifier: Modifier) {
         for (p in paths.take(n)) for (i in 0 until p.size - 1) {
             drawLine(c, Offset(p[i].first * w, p[i].second * h), Offset(p[i + 1].first * w, p[i + 1].second * h), 3.5f, StrokeCap.Round)
         }
+    }
+}
+
+/** How long it took to fall asleep: a few rough answers; a second tap takes the answer back. */
+@Composable
+fun LatencyChips(value: Int, onChange: (Int) -> Unit) {
+    Wrap(gap = 6.dp) { for (m in Latency.CHOICES) Chip(Latency.title(m), value == m) { onChange(if (value == m) Latency.NONE else m) } }
+}
+
+/** What else touched the night: the usual things, your own words, and a way to add more. */
+@Composable
+fun FactorChips(store: Store, w: World, chosen: List<String>, onChange: (List<String>) -> Unit) {
+    fun flip(k: String) = onChange(if (k in chosen) chosen - k else chosen + k)
+    val own = (w.settings.ownFactors + chosen.filter { Own.isOwn(it) }).distinct()
+    Wrap(gap = 6.dp) {
+        for (f in Factor.entries) Chip(f.title, f.name in chosen) { flip(f.name) }
+        for (k in own) Chip(Own.text(k), k in chosen) { flip(k) }
+        AddChip(tr("другое", "something else"), tr("Например, температура", "E.g. a fever")) { t ->
+            store.addOwnFactor(t)?.let { if (it !in chosen) onChange(chosen + it) }
+        }
+    }
+}
+
+/** The factors folded under one line, so a calm morning stays short; opened by itself after a poor night. */
+@Composable
+private fun FactorBlock(store: Store, w: World, chosen: List<String>, open: Boolean, onChange: (List<String>) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    val on = shown || open || chosen.isNotEmpty()
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).clickable { shown = !on }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(tr("Что-то ещё повлияло на сон?", "Did anything else touch the night?"), style = T.small, modifier = Modifier.weight(1f))
+        Text(if (on) "▴" else "▾", style = T.small)
+    }
+    if (on) {
+        Text(tr("Чтобы было видно: дело было не в вас, а, скажем, в температуре.", "So it shows it wasn't you, but, say, a fever."), style = T.tiny, modifier = Modifier.padding(bottom = 6.dp))
+        FactorChips(store, w, chosen, onChange)
     }
 }

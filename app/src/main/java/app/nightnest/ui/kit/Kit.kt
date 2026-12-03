@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -229,6 +230,7 @@ fun Modifier.moonWash() = drawBehind {
 fun Field(
     value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, style: TextStyle = T.body,
     single: Boolean = true, lines: Int = 6, done: ImeAction = ImeAction.Done, onDone: () -> Unit = {},
+    focus: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     Box(
         modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x33000000)).border(1.dp, C.edge, RoundedCornerShape(14.dp))
@@ -238,7 +240,8 @@ fun Field(
         var tfv by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
         if (tfv.text != value) tfv = TextFieldValue(value, TextRange(value.length))
         BasicTextField(
-            tfv, { tfv = it; if (it.text != value) onChange(it.text) }, Modifier.fillMaxWidth(), textStyle = style, singleLine = single, maxLines = if (single) 1 else lines,
+            tfv, { tfv = it; if (it.text != value) onChange(it.text) },
+            Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier), textStyle = style, singleLine = single, maxLines = if (single) 1 else lines,
             cursorBrush = SolidColor(C.moonlight),
             keyboardOptions = KeyboardOptions(imeAction = done), keyboardActions = KeyboardActions(onAny = { onDone() }),
         )

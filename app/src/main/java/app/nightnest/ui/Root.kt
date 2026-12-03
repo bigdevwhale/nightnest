@@ -58,6 +58,7 @@ sealed class Screen {
     data object Sky : Screen()
     data object Chronicle : Screen()
     data object Settings : Screen()
+    data object Ritual : Screen()
     data object Welcome : Screen()
 }
 
@@ -132,6 +133,7 @@ private fun Screens(s: Screen, store: Store, w: World) {
         Screen.Sky -> SkyScreen(store, w)
         Screen.Chronicle -> ChronicleScreen(store, w)
         Screen.Settings -> SettingsScreen(store, w)
+        Screen.Ritual -> app.nightnest.ui.evening.RitualScreen(store, w)
         Screen.Welcome -> WelcomeScreen(store)
     }
 }

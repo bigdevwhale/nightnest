@@ -60,3 +60,56 @@ enum class Step(val index: Int, val ru: String, val en: String) {
         val DEFAULT = listOf(TEA, PHONE, LAMP, READ)
     }
 }
+
+/** Your own ritual steps and sleep factors are kept by their words, behind this prefix: "my:Таблетки". */
+object Own {
+    const val PREFIX = "my:"
+    fun key(text: String) = PREFIX + text.trim().replace(Regex("\\s+"), " ").take(40)
+    fun text(key: String) = key.removePrefix(PREFIX)
+    fun isOwn(key: String) = key.startsWith(PREFIX)
+}
+
+/** Icons to pick for a step of your own, besides the painted ritual pictures and any emoji typed in. */
+val STEP_EMOJI = listOf("💊", "🧘", "🙏", "🛁", "🎧", "🕯️", "🍵", "📿", "🦷", "🧴", "💧", "🥛", "🚶", "🎵", "📖", "✍️", "🧸", "🐈", "🌿", "🍎", "📵", "🌙", "💤", "❤️")
+
+/** A ritual step's name, built-in or your own. */
+fun stepTitle(key: String) = Step.of(key)?.title ?: Own.text(key)
+
+/** What else touched the night: it wasn't the bedtime, it was the fever. */
+enum class Factor(val ru: String, val en: String) {
+    ILL("Болезнь", "Illness"),
+    PAIN("Боль", "Pain"),
+    MIGRAINE("Мигрень", "Migraine"),
+    ALCOHOL("Алкоголь", "Alcohol"),
+    COFFEE("Кофе вечером", "Coffee late"),
+    FOOD("Поздний ужин", "A late meal"),
+    WORRY("Тревога", "Worry"),
+    NOISE("Шум", "Noise"),
+    STUFFY("Душно или жарко", "Stuffy or hot"),
+    SCREEN("Экран допоздна", "Screens late"),
+    WOKEN("Будили", "Woken up"),
+    AWAY("Чужая кровать", "A strange bed");
+
+    val title get() = tr(ru, en)
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.name == key }
+    }
+}
+
+/** A factor's name, built-in or your own. */
+fun factorTitle(key: String) = Factor.of(key)?.title ?: Own.text(key)
+
+/** How long it took to fall asleep: a few rough answers are easier in the morning than a number. */
+object Latency {
+    /** Not noted. */
+    const val NONE = -1
+    val CHOICES = listOf(5, 15, 30, 60, 90)
+    fun title(min: Int) = when {
+        min <= 5 -> tr("Сразу", "At once")
+        min <= 15 -> tr("Минут 15", "About 15 min")
+        min <= 30 -> tr("Полчаса", "Half an hour")
+        min <= 60 -> tr("Около часа", "About an hour")
+        else -> tr("Дольше часа", "Over an hour")
+    }
+}

@@ -6,6 +6,20 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.3.0] - 2026-12-03
+
+### Added
+- **Your own ritual steps** (#1). The ritual has its own page – first in Settings and «Set up the ritual» on the evening screen: every step is a tile with its picture, a tap keeps it in the evening. «Add a step» makes a new one (pills, a prayer, anything) with an icon: an emoji from the list, one of the painted pictures, or any emoji from the keyboard. Steps you add count for the ritual like the others.
+- **What else touched the night** (#2). In the morning, under «Did anything else touch the night?» (opened by itself after a poor night): illness, pain, migraine, alcohol, late coffee, noise and more, plus reasons of your own. Statistics show how often each came and how those nights went.
+- **How soon you fell asleep** (#3). A quick choice in the morning – at once, about 15 minutes, half an hour, about an hour, longer. Statistics show the spread and whether the ritual helps you fall asleep sooner.
+- Both can be changed later on a night's sheet in the chronicle.
+
+<!-- tg
+Свой вечерний ритуал: можно добавить любые шаги – например, таблетки – и выбрать им иконку.
+Утром можно отметить, как быстро уснули и что помешало спать: болезнь, шум, кофе или своя причина.
+В статистике видно, помогает ли ритуал засыпать и как помехи влияют на ночи.
+-->
+
 ## [1.2.0] - 2026-12-02
 
 ### Added

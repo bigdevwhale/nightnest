@@ -45,6 +45,7 @@ data class Morning(
     val bed: Long, val wake: Long, val quality: Int, val feel: Int,
     val dream: String = "", val tags: List<String> = emptyList(), val ritual: List<String> = emptyList(),
     val egg: Long = 0, val source: String = "hand", val lucid: Boolean = false,
+    val latency: Int = Latency.NONE, val factors: List<String> = emptyList(),
 )
 
 /**
@@ -143,6 +144,7 @@ object Engine {
         val night = Night(
             day = today, bed = m.bed, wake = m.wake, quality = m.quality, feel = m.feel,
             dream = m.dream.trim(), tags = m.tags, ritual = m.ritual, source = m.source, lucid = m.lucid,
+            latency = m.latency, factors = m.factors,
         )
         val x = facts(night, w.settings)
         val lastBefore = w.nights.filter { it.day < today }.maxOfOrNull { it.day }

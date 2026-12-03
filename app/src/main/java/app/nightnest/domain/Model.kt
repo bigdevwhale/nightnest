@@ -14,8 +14,12 @@ data class Night(
     val feel: Int = 3,
     val dream: String = "",
     val tags: List<String> = emptyList(),
-    /** Evening ritual steps kept (Step names). */
+    /** Evening ritual steps kept (Step names, or Own keys for your own steps). */
     val ritual: List<String> = emptyList(),
+    /** Minutes it took to fall asleep, roughly; Latency.NONE when not noted. */
+    val latency: Int = Latency.NONE,
+    /** What else touched the night (Factor names or Own keys): a fever, noise, a late coffee. */
+    val factors: List<String> = emptyList(),
     /** The creature that hatched that morning. */
     val hatched: Long = 0,
     /** hand · evening (the "going to bed" button) · screen (guessed from the phone's screen) · health (from Health Connect). */
@@ -102,7 +106,14 @@ data class Settings(
     val wakeMin: Int = 7 * 60,
     /** How much sleep you need, minutes. */
     val target: Int = 8 * 60,
+    /** The steps shown in the evening: Step names and Own keys. */
     val ritual: List<String> = Step.DEFAULT.map { it.name },
+    /** Ritual steps you made yourself (Own keys), kept even while switched off. */
+    val ownSteps: List<String> = emptyList(),
+    /** The picture of each step of your own: a painted one ("ritual_3") or an emoji. */
+    val ownIcons: Map<String, String> = emptyMap(),
+    /** Things that touch your sleep that you named yourself (Own keys). */
+    val ownFactors: List<String> = emptyList(),
     /** normal · shift (shift work: steady = steady length) · baby (a little one at home: broken nights are no one's fault). */
     val mode: String = "normal",
     val remind: Boolean = true,

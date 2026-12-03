@@ -83,4 +83,26 @@ class EngineTest {
         assertTrue("individuals keep differing", w.creatures.map { it.species to it.trait }.toSet().size > 60)
         assertTrue("sky still not full after ten years: ${w.stars.size}", w.stars.size < Constellations.all.size + 1)
     }
+
+    @Test fun ownStepsCountForTheRitual() {
+        val pills = app.nightnest.domain.Own.key("  Таблетки ")
+        assertEquals("my:Таблетки", pills)
+        assertEquals("Таблетки", app.nightnest.domain.stepTitle(pills))
+        val s = Settings(bedMin = 23 * 60, target = 480, onboarded = true)
+        val n = app.nightnest.domain.Night(today, 0, 1, ritual = listOf(pills, "TEA"))
+        assertTrue(Engine.facts(n, s).ritual)
+    }
+
+    @Test fun latencyAndFactorsAreKeptAndOldSavesStillRead() {
+        var w = World(settings = Settings(bedMin = 23 * 60, target = 480, onboarded = true))
+        val m = Morning(Engine.at(today - 1, 23 * 60), Engine.at(today, 7 * 60), 2, 2, latency = 60, factors = listOf("ILL", "my:Соседи"))
+        w = Engine.morning(w, m, today).first
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+        val back = json.decodeFromString(World.serializer(), json.encodeToString(World.serializer(), w))
+        assertEquals(60, back.nights.single().latency)
+        assertEquals(listOf("ILL", "my:Соседи"), back.nights.single().factors)
+        val old = json.decodeFromString(World.serializer(), """{"nights":[{"day":1,"bed":0,"wake":1}]}""")
+        assertEquals(app.nightnest.domain.Latency.NONE, old.nights.single().latency)
+        assertTrue(old.nights.single().factors.isEmpty() && old.settings.ownSteps.isEmpty())
+    }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +48,7 @@ import app.nightnest.currentLanguage
 import app.nightnest.data.HealthSleep
 import app.nightnest.data.SleepGuess
 import app.nightnest.data.Store
+import app.nightnest.domain.Own
 import app.nightnest.domain.Step
 import app.nightnest.domain.World
 import app.nightnest.domain.hm
@@ -57,7 +60,9 @@ import app.nightnest.ui.Ui
 import app.nightnest.ui.kit.Btn
 import app.nightnest.ui.kit.C
 import app.nightnest.ui.kit.Chip
+import app.nightnest.ui.kit.AddChip
 import app.nightnest.ui.kit.Critter
+import app.nightnest.ui.kit.OwnChip
 import app.nightnest.ui.kit.EggPic
 import app.nightnest.ui.kit.Ghost
 import app.nightnest.ui.kit.Icon
@@ -106,10 +111,13 @@ fun SettingsScreen(store: Store, w: World) {
     }
 
     Box(Modifier.fillMaxSize().background(C.night)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 18.dp)) {
             TopBar(tr("Настройки", "Settings")) { Ui.back() }
             app.nightnest.ui.kit.Tip("settings", app.nightnest.domain.tr("Всё хранится только на телефоне. Меняете телефон – сохраните копию гнезда внизу.", "Everything stays on this phone. Changing phones? Save a copy of the nest below."))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Section(tr("Вечерний ритуал", "Evening ritual"))
+                RitualRow(s) { Ui.go(app.nightnest.ui.Screen.Ritual) }
+
                 Section(tr("Режим сна", "Your sleep"))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Ghost(tr("Отбой ", "Bed ") + hm(s.bedMin), Modifier.weight(1f)) { editing = "bed" }
@@ -123,11 +131,12 @@ fun SettingsScreen(store: Store, w: World) {
                 Mode("shift", tr("Сменный график", "Shift work"), tr("Время отбоя не важно: ровной считается ночь нужной длины.", "Bedtime doesn't matter: a steady night is one of the right length."), s.mode) { store.settings { st -> st.copy(mode = it) } }
                 Mode("baby", tr("Малыш дома", "A little one at home"), tr("Рваные ночи – ничья не вина: туман почти не поднимается, трудными считаются только совсем плохие ночи.", "Broken nights are nobody's fault: hardly any fog, only the worst nights count as hard."), s.mode) { store.settings { st -> st.copy(mode = it) } }
 
-                Section(tr("Вечерний ритуал", "Evening ritual"))
+                Section(tr("Что мешает спать", "What gets in the way of sleep"))
+                Text(tr("Утром можно отметить, что повлияло на ночь. Если чего-то нет в списке, добавьте – утром или здесь.", "In the morning you can note what touched the night. If something is missing, add it – there or here."),
+                    style = T.tiny, modifier = Modifier.padding(bottom = 6.dp))
                 Wrap(gap = 6.dp) {
-                    for (st in Step.entries) Chip(st.title, st.name in s.ritual) {
-                        store.settings { it.copy(ritual = if (st.name in it.ritual) it.ritual - st.name else it.ritual + st.name) }
-                    }
+                    for (k in s.ownFactors) OwnChip(Own.text(k), false, {}) { store.removeOwnFactor(k) }
+                    AddChip(tr("добавить причину", "add a reason"), tr("Например, температура", "E.g. a fever")) { store.addOwnFactor(it) }
                 }
 
                 Section(tr("Подсказки", "Reminders"))
@@ -186,6 +195,29 @@ fun SettingsScreen(store: Store, w: World) {
                 editing = null
             }
         }
+    }
+}
+
+/** The ritual at a glance: the pictures of its steps and how many; opens the ritual page. */
+@Composable
+private fun RitualRow(s: app.nightnest.domain.Settings, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x44101528)).border(1.dp, C.edge, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (k in s.ritual.take(6)) app.nightnest.ui.kit.StepIcon(k, s.ownIcons, 30.dp)
+                if (s.ritual.size > 6) Text("+${s.ritual.size - 6}", style = T.small, modifier = Modifier.align(Alignment.CenterVertically))
+            }
+            Text(
+                if (s.ritual.isEmpty()) tr("Шаги не выбраны – выберите или добавьте новые", "No steps chosen – pick some or add new ones")
+                else tr("Шагов: ${s.ritual.size} · настроить ритуал", "${s.ritual.size} steps · set up the ritual"),
+                style = T.tiny, modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        Icon(Ic.RIGHT, C.cream2, 18.dp)
     }
 }
 
