@@ -1,5 +1,7 @@
 package app.nightnest.ui.morning
 
+import app.nightnest.ui.kit.DreamEditor
+import app.nightnest.ui.kit.DreamBookSheet
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -125,6 +127,7 @@ fun MorningScreen(store: Store, w: World) {
     var tags by remember { mutableStateOf(listOf<String>()) }
     var touched by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
+    var bookOpen by remember { mutableStateOf(false) }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val said = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!said.isNullOrBlank()) dream = (dream.trimEnd() + " " + said).trim()
@@ -136,7 +139,7 @@ fun MorningScreen(store: Store, w: World) {
 
     Box(Modifier.fillMaxSize()) {
         Pic("bg_morning", Modifier.fillMaxSize(), scale = androidx.compose.ui.layout.ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66161433), Color(0x22161433), Color(0xDD161433)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99161433), Color(0x88161433), Color(0xEE161433)))))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 18.dp, vertical = 8.dp)) {
             TopBar(tr("Доброе утро", "Good morning"), if (page == 0) tr("Как прошла ночь?", "How was the night?") else tr("Что снилось?", "What did you dream?")) {
                 if (page == 1) page = 0 else Ui.back()
@@ -163,13 +166,14 @@ fun MorningScreen(store: Store, w: World) {
                     LatencyChips(latency) { latency = it }
                 }
                 Spacer(Modifier.height(14.dp))
+                Column(Modifier.fillMaxWidth().velvet(20.dp).padding(horizontal = 8.dp, vertical = 12.dp)) {
                 Text(tr("Как спалось?", "How did you sleep?"), style = T.h3)
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     for (q in 1..5) {
                         Column(Modifier.clip(RoundedCornerShape(14.dp)).background(if (quality == q) Color(0x55D9C8F0) else Color.Transparent).clickable { quality = q }.padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             MoonPhase(0.08 + 0.105 * (q - 1), Modifier.size(46.dp), glow = quality == q)
-                            Text(QUALITY[q - 1], style = T.tiny.copy(color = if (quality == q) C.silver else C.cream2), textAlign = TextAlign.Center)
+                            Text(QUALITY[q - 1], style = T.tiny.copy(color = if (quality == q) C.moon else C.cream, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), textAlign = TextAlign.Center, maxLines = 1)
                         }
                     }
                 }
@@ -182,11 +186,14 @@ fun MorningScreen(store: Store, w: World) {
                         for (k in steps) Chip(stepTitle(k), k in ritual) { ritual = if (k in ritual) ritual - k else ritual + k }
                     }
                 }
+                }
+                Spacer(Modifier.height(10.dp))
                 FactorBlock(store, w, factors, open = quality in 1..2) { factors = it }
                 Spacer(Modifier.height(12.dp))
               }
                 Btn(tr("Дальше", "Next"), Modifier.fillMaxWidth(), enabled = quality > 0 && wake > bed) { page = 1 }
             } else {
+              Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Field(dream, { dream = it }, tr("Расскажите сон своими словами…", "Tell the dream in your own words…"), Modifier.fillMaxWidth().height(170.dp), single = false, lines = 7)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                     Round(Ic.MIC, size = 44.dp) {
@@ -196,12 +203,12 @@ fun MorningScreen(store: Store, w: World) {
                         runCatching { voice.launch(i) }.onFailure { Ui.toast = tr("На телефоне нет распознавания речи", "No speech recognition on this phone") }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(tr("Можно надиктовать", "You can dictate it"), style = T.small)
+                    Text(tr("Можно надиктовать", "You can dictate it"), style = T.small, modifier = Modifier.weight(1f))
+                    // what the dream books say of it (#7)
+                    if (dream.isNotBlank()) app.nightnest.ui.kit.BookButton(tr("Сонник", "Dream book")) { bookOpen = true }
                 }
                 Text(tr("О чём был сон? Из этого вырастет остров.", "What was it about? An island grows from it."), style = T.small, modifier = Modifier.padding(top = 12.dp))
-                Wrap(Modifier.padding(vertical = 8.dp), gap = 6.dp) {
-                    for (t in DreamTag.entries) Chip(t.title, t.name in tags) { touched = true; tags = if (t.name in tags) tags - t.name else tags + t.name }
-                }
+                app.nightnest.ui.kit.TagPicker(tags, remember { app.nightnest.domain.Tags.known(w) }) { touched = true; tags = it }
                 // a lucid dream: the clearlings come for it
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(14.dp))
@@ -217,7 +224,8 @@ fun MorningScreen(store: Store, w: World) {
                     Box(Modifier.size(24.dp).clip(CircleShape).background(if (lucid) C.moonlight else Color.Transparent).border(1.5.dp, if (lucid) C.moonlight else C.edge, CircleShape),
                         contentAlignment = Alignment.Center) { if (lucid) app.nightnest.ui.kit.Icon(Ic.CHECK, C.night, 16.dp) }
                 }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(12.dp))
+              }
                 Btn(if (dream.isBlank()) tr("Разбудить яйцо", "Wake the egg") else tr("Записать сон и разбудить яйцо", "Save the dream and wake the egg"), Modifier.fillMaxWidth()) {
                     Ui.report = store.morning(
                         Morning(bed, wake, quality, if (feel == 0) 3 else feel, dream, if (dream.isBlank()) emptyList() else tags, ritual, lucid = lucid,
@@ -233,6 +241,7 @@ fun MorningScreen(store: Store, w: World) {
                 }
             }
         }
+        DreamBookSheet(bookOpen, dream) { bookOpen = false }
         editing?.let { which ->
             val cur = if (which == "bed") bed else wake
             TimeDialog(if (which == "bed") tr("Во сколько легли", "Went to bed at") else tr("Во сколько встали", "Got up at"), Engine.clock(cur), { editing = null }) { m ->

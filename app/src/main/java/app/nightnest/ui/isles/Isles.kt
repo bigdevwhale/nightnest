@@ -1,5 +1,8 @@
 package app.nightnest.ui.isles
 
+import app.nightnest.ui.kit.DreamEditor
+import app.nightnest.ui.kit.DreamBookSheet
+import app.nightnest.store
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -67,15 +70,20 @@ fun IslesScreen(w: World) {
     var year by remember { mutableStateOf(0) }
     var tag by remember { mutableStateOf<DreamTag?>(null) }
     var open by remember { mutableStateOf<Night?>(null) }
+    var editing by remember { mutableStateOf<Night?>(null) }
+    var bookFor by remember { mutableStateOf<String?>(null) }
+    val store = androidx.compose.ui.platform.LocalContext.current.store
     val shown = all.filter { year == 0 || LocalDate.ofEpochDay(it.day).year == year }.sortedByDescending { it.day }
-    fun tagOf(n: Night) = n.tags.firstOrNull()?.let { DreamTag.of(it) } ?: DreamTag.FLIGHT
+    fun tagOf(n: Night) = app.nightnest.domain.Tags.island(n.tags) ?: DreamTag.guess(n.dream).firstOrNull() ?: DreamTag.FLIGHT
     val counts = shown.groupingBy { tagOf(it) }.eachCount().entries.sortedByDescending { it.value }.take(16)
     val most = counts.firstOrNull()?.value ?: 1
 
     Box(Modifier.fillMaxSize()) {
         Pic("bg_sky", Modifier.fillMaxSize(), scale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
-            TopBar(tr("Острова снов", "Dream islands"), dreamsN(shown.size)) { Ui.back() }
+            TopBar(tr("Острова снов", "Dream islands"), dreamsN(shown.size), right = {
+                app.nightnest.ui.kit.BookButton(tr("Сонник", "Dream book")) { bookFor = "" }
+            }) { Ui.back() }
             app.nightnest.ui.kit.Tip("isles", app.nightnest.domain.tr("Каждый остров – то, о чём вам снится. Чем чаще, тем он больше. Нажмите, чтобы перечитать сны.", "Each island is something you dream about; the more often, the bigger. Tap to reread those dreams."))
             if (years.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 item { Chip(tr("Все", "All"), year == 0) { year = 0 } }
@@ -125,8 +133,10 @@ fun IslesScreen(w: World) {
             Text(date(n.day), style = T.title)
             Spacer(Modifier.height(8.dp))
             Text(n.dream, style = T.body)
-            Wrap(Modifier.padding(vertical = 10.dp), gap = 6.dp) {
-                for (t in n.tags.mapNotNull { DreamTag.of(it) }) Chip(t.title, false) {}
+            app.nightnest.ui.kit.TagChips(n.tags)
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                app.nightnest.ui.kit.BookButton(tr("Сонник", "Dream book")) { bookFor = n.dream }
+                app.nightnest.ui.kit.BookButton(tr("Изменить", "Edit"), ic = app.nightnest.ui.kit.Ic.PEN) { editing = n }
             }
             w.creature(n.hatched)?.let { c ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { open = null; tag = null; Ui.creature = c.id }) {
@@ -137,5 +147,13 @@ fun IslesScreen(w: World) {
             }
             Box(Modifier.navigationBarsPadding())
         }
+        editing?.let { n ->
+            DreamEditor(true, n.dream, n.tags, n.lucid, remember { app.nightnest.domain.Tags.known(w) }, { editing = null }) { d, tg, l ->
+                val e = n.copy(dream = d, tags = tg, lucid = l)
+                store.editNight(e)
+                open = if (d.isBlank()) null else e
+            }
+        }
+        DreamBookSheet(bookFor != null, bookFor ?: "") { bookFor = null }
     }
 }

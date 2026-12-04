@@ -23,7 +23,7 @@ object C {
     val velvet = Color(0xE01E1A44)
     val edge = Color(0xFF463F78)
     val cream = Color(0xFFF0EAF4)
-    val cream2 = Color(0xFFBDB4D2)
+    val cream2 = Color(0xFFD3CBE6)
     val faint = Color(0xFF8A82A8)
     val moonlight = Color(0xFFD9C8F0)
     val moonDeep = Color(0xFF8E7BC4)

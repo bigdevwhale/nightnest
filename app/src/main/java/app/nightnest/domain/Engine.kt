@@ -188,7 +188,7 @@ object Engine {
         val kinGen = egg?.parents?.mapNotNull { w.creature(it)?.gen }?.maxOrNull()?.plus(1) ?: 1
         val baby = Creature(
             id = w.nextId, species = sp.key, name = name, born = today, colour = colour.key, trait = trait.key,
-            mark = m.tags.firstOrNull() ?: "", gen = kinGen, parents = egg?.parents ?: emptyList(), home = home,
+            mark = Tags.island(m.tags)?.name ?: "", gen = kinGen, parents = egg?.parents ?: emptyList(), home = home,
             festival = festival?.let { "${it.key}:${LocalDate.ofEpochDay(today).year}" } ?: "",
         )
         w = w.copy(
@@ -234,7 +234,7 @@ object Engine {
         w = w2
         return w to Report(
             night = w.night(today)!!, hatched = baby, why = why, grew = grew, great = great, guest = guest, festival = festival,
-            comeback = comeback, stars = lit, isle = m.tags.firstOrNull()?.let { DreamTag.of(it) },
+            comeback = comeback, stars = lit, isle = Tags.island(m.tags),
             fogBefore = fogBefore, fogAfter = fog(w, today),
         )
     }

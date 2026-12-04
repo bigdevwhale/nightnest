@@ -153,7 +153,7 @@ fun Link(text: String, modifier: Modifier = Modifier, color: Color = C.cream2, o
 /** A word to pick, lit when chosen. */
 @Composable
 fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, onPaper: Boolean = false, onClick: () -> Unit) {
-    val bg = when { on && onPaper -> C.moonDeep.copy(alpha = 0.28f); on -> Color(0x47B9A6EA); onPaper -> C.paper2; else -> Color(0x30100C28) }
+    val bg = when { on && onPaper -> C.moonDeep.copy(alpha = 0.28f); on -> Color(0xCC4A3F86); onPaper -> C.paper2; else -> Color(0xC01A1640) }
     val fg = when { onPaper -> C.ink; else -> C.cream }
     Box(
         modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(19.dp)).background(bg)

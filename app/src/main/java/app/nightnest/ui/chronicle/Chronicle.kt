@@ -1,5 +1,7 @@
 package app.nightnest.ui.chronicle
 
+import app.nightnest.ui.kit.DreamEditor
+import app.nightnest.ui.kit.DreamBookSheet
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -192,11 +194,14 @@ private fun BoxScope.NightSheet(w: World, store: Store, day: Long, onClose: () -
     var factors by remember(day) { mutableStateOf(n?.factors ?: emptyList()) }
     var editing by remember(day) { mutableStateOf<String?>(null) }
     var confirmDelete by remember(day) { mutableStateOf(false) }
+    var dreamEdit by remember(day) { mutableStateOf(false) }
     Sheet(open, onClose, scroll = true) {
         if (!open) return@Sheet
         Text(date(day) + if (n == null) tr(" – ночь не записана", " – no night written") else "", style = T.title)
         w.creature(n?.hatched ?: 0)?.let { Text(tr("В это утро вылупился жилец: ${it.name} (${it.sp.name})", "That morning ${it.name} hatched (${it.sp.name})"), style = T.small) }
         if (n != null && n.dream.isNotBlank()) Text(n.dream, style = T.italic, maxLines = 4, modifier = Modifier.padding(top = 6.dp))
+        // the dream can be written or put right afterwards (#4)
+        if (n != null) Link(if (n.dream.isBlank()) tr("Записать сон", "Write the dream") else tr("Изменить сон", "Edit the dream")) { dreamEdit = true }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Ghost(tr("Отбой ", "Bed ") + hm(bed), Modifier.weight(1f)) { editing = "bed" }
@@ -223,6 +228,9 @@ private fun BoxScope.NightSheet(w: World, store: Store, day: Long, onClose: () -
                 Ghost(tr("Удалить", "Delete"), color = C.rose) { store.deleteNight(day); onClose() }
             }
         }
+    }
+    if (n != null) DreamEditor(dreamEdit, n.dream, n.tags, n.lucid, remember(day) { app.nightnest.domain.Tags.known(w) }, { dreamEdit = false }) { d, tg, l ->
+        store.editNight(n.copy(dream = d, tags = tg, lucid = l))
     }
     editing?.let { which ->
         TimeDialog(if (which == "bed") tr("Во сколько легли", "Went to bed at") else tr("Во сколько встали", "Got up at"), if (which == "bed") bed else wake, { editing = null }) { m ->

@@ -273,7 +273,7 @@ fun StatsBody(store: Store, w: World) {
                     Share(tr("Утра с записанным сном", "Mornings with a dream written"), dreams.size, ns.size)
                     val lucid = ns.count { it.lucid }
                     if (lucid > 0) Share(tr("Осознанные сны", "Lucid dreams"), lucid, ns.size)
-                    val tags = dreams.flatMap { it.tags }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(5)
+                    val tags = dreams.mapNotNull { app.nightnest.domain.Tags.island(it.tags)?.name }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(5)
                     val top = tags.firstOrNull()?.value ?: 1
                     if (tags.isNotEmpty()) Text(tr("Чаще всего снится", "Most often you dream of"), style = T.small, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
                     for ((k, c) in tags) {

@@ -113,3 +113,29 @@ object Latency {
         else -> tr("Дольше часа", "Over an hour")
     }
 }
+
+/**
+ * A dream's tags (#5), kept by key: a broad one is a [DreamTag] name ("SEA") and grows an island; one of your own inside
+ * it is "SEA/Бассейн" and grows on the same island; one of your own on its own is an [Own] key ("my:Работа").
+ */
+object Tags {
+    fun category(key: String): DreamTag? = if (Own.isOwn(key)) null else DreamTag.of(key.substringBefore('/'))
+    fun title(key: String): String = when {
+        Own.isOwn(key) -> Own.text(key)
+        '/' in key -> key.substringAfter('/')
+        else -> DreamTag.of(key)?.title ?: key
+    }
+    fun isSub(key: String) = !Own.isOwn(key) && '/' in key
+    fun sub(cat: DreamTag, text: String) = cat.name + "/" + text.trim().replace(Regex("\\s+"), " ").take(30)
+    /** The island a dream grows: its first broad tag, or the one a tag of its own sits inside. */
+    fun island(tags: List<String>): DreamTag? = tags.firstNotNullOfOrNull { category(it) }
+    /** Tags of your own written before, newest first, to pick again. */
+    fun known(w: World): List<String> = w.nights.sortedByDescending { it.day }.flatMap { it.tags }.filter { isSub(it) || Own.isOwn(it) }.distinct()
+    /** Turns [key] on or off: a broad tag takes its own ones with it, an own one brings its broad one. */
+    fun toggle(tags: List<String>, key: String): List<String> = when {
+        key in tags && category(key)?.name == key -> tags.filter { it != key && !(isSub(it) && it.substringBefore('/') == key) }
+        key in tags -> tags - key
+        isSub(key) -> { val c = key.substringBefore('/'); (if (c in tags) tags else tags + c) + key }
+        else -> tags + key
+    }
+}

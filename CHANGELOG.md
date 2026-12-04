@@ -6,6 +6,23 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.4.0] - 2026-12-04
+
+### Added
+- **Editing dreams** (#4). A dream can be changed afterwards – its words, its tags and whether it was lucid – from its sheet on «Dream isles» and from a night in the chronicle; a night without a dream can have one written in later.
+- **Tags of your own** (#5). Sixteen broad tags still grow the islands; under each chosen one «More exactly» adds tags of your own inside it («+ in «Water»» → «pool» grows on the Water island), and «Tags of your own» keeps tags that stand alone. Tags written before are offered again.
+- **Dream book** (#7). 120 things that come in dreams, each read four ways – in the spirit of Miller, Freud, Jung and Russian folk omens, retold in our own words and meant for fun. «Dream book» on the morning page and on every dream finds what of it is in the text; on «Dream isles» any word can be looked up.
+
+### Changed
+- **Clearer text** (#6, #8). The morning questions sit on dark panels, the moon labels are bright and bold, the background behind them is darker, chips across the app have a solid backing and secondary text is brighter.
+
+<!-- tg
+Сны теперь можно править: текст, метки и «осознанный» – в «Островах снов» и в летописи.
+Метки стали гибче: внутри широких можно завести свои, уточняющие, и свои отдельные.
+Появился сонник: 120 символов и по четыре толкования – Миллер, Фрейд, Юнг и народные приметы.
+Утренний экран и подписи стали заметно контрастнее.
+-->
+
 ## [1.3.0] - 2026-12-03
 
 ### Added
