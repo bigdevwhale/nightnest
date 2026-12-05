@@ -6,6 +6,16 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.4.1] - 2026-12-05
+
+### Fixed
+- **Going to bed after midnight** (#9). From 4 a.m. the nest offered only «Good morning» when no night was recorded yet, even if «Time for bed» was never tapped – so someone still up at four could not go to bed. Now, until 7 a.m. with no «Time for bed», the main button is «Time for bed» with «Already up? Good morning» under it; later in the day it is the other way round, «Good morning» with «Not in bed yet? Time for bed».
+
+<!-- tg
+Исправлено: если лечь после полуночи, приложение больше не предлагает сразу «Доброе утро».
+До 7 утра главная кнопка – «Укладываться», а «Доброе утро» осталось ссылкой под ней; днём наоборот.
+-->
+
 ## [1.4.0] - 2026-12-04
 
 ### Added

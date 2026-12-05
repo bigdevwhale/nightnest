@@ -63,6 +63,7 @@ import app.nightnest.ui.kit.Critter
 import app.nightnest.ui.kit.EggPic
 import app.nightnest.ui.kit.Help
 import app.nightnest.ui.kit.Ic
+import app.nightnest.ui.kit.Link
 import app.nightnest.ui.kit.MoonPhase
 import app.nightnest.ui.kit.Pic
 import app.nightnest.ui.kit.Pose
@@ -94,7 +95,10 @@ fun NestScreen(store: Store, w: World) {
     val fog = Engine.fog(w, today)
     val ev = w.evening
     val sleeping = ev != null && ev.bed > 0
-    val morningDue = w.night(today) == null && (sleeping || now.hour in 4..17)
+    // No night yet today and not tucked in: the morning may be due (bed was forgotten), or the night may not have begun.
+    // Before seven, with no «Time for bed», going to bed comes first; after it, the morning. The other stays a link.
+    val open = w.night(today) == null && !sleeping && now.hour in 4..17
+    val morningFirst = sleeping || open && ev == null && now.hour >= 7
     val years = Engine.years(w, today)
 
     Box(Modifier.fillMaxSize()) {
@@ -144,18 +148,17 @@ fun NestScreen(store: Store, w: World) {
             app.nightnest.ui.kit.Tip("nest", tr("Вечером нажмите «Укладываться», утром – «Доброе утро»: из яйца кто-то вылупится. Нажмите на жильца, чтобы узнать о нём.", "In the evening tap «Time for bed», in the morning «Good morning» – someone hatches. Tap a resident to learn about it."))
             News(w, fog)
             Spacer(Modifier.weight(1f))
-            val main = when {
-                sleeping -> tr("Доброе утро", "Good morning")
-                morningDue -> tr("Доброе утро", "Good morning")
-                else -> tr("Укладываться", "Time for bed")
-            }
+            val main = if (morningFirst) tr("Доброе утро", "Good morning") else tr("Укладываться", "Time for bed")
             Btn(main, Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-                when {
-                    sleeping || morningDue -> Ui.go(Screen.Morning)
-                    else -> Ui.go(Screen.Evening)
-                }
+                Ui.go(if (morningFirst) Screen.Morning else Screen.Evening)
             }
-            Spacer(Modifier.height(10.dp))
+            if (open) {
+                val other = if (morningFirst) tr("Ещё не ложились? Укладываться", "Not in bed yet? Time for bed")
+                    else tr("Уже проснулись? Доброе утро", "Already up? Good morning")
+                Link(other, Modifier.align(Alignment.CenterHorizontally)) {
+                    Ui.go(if (morningFirst) Screen.Evening else Screen.Morning)
+                }
+            } else Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Tool(Ic.BOOK, tr("Книга", "Book")) { Ui.go(Screen.Book) }
                 Tool(Ic.ISLES, tr("Сны", "Dreams")) { Ui.go(Screen.Isles) }
