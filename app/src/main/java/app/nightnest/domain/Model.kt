@@ -128,6 +128,10 @@ data class Settings(
 
 @Serializable
 data class World(
+    /** Residents picked to sit in sight, the latest first (#13). */
+    val shown: List<Long> = emptyList(),
+    /** Residents sent to sleep in the hollow, out of sight. */
+    val hidden: Set<Long> = emptySet(),
     val nights: List<Night> = emptyList(),
     val naps: List<Nap> = emptyList(),
     val creatures: List<Creature> = emptyList(),

@@ -475,6 +475,19 @@ private fun Actions(w: World, store: Store, c: Creature, today: Long, onSky: () 
             Ui.toast = if (inNest) tr("${c.name} гуляет в долине.", "${c.name} roams the valley.") + (came?.let { tr(" Место в гнезде занимает ${it.name}.", " ${it.name} takes the place in the nest.") } ?: "")
             else tr("${c.name} теперь в гнезде.", "${c.name} lives in the nest now.") + (left?.let { tr(" ${it.name} уходит гулять в долину.", " ${it.name} goes to roam the valley.") } ?: "")
         }
+        // three residents sit in sight, the others sleep in the hollow (#13)
+        if (inNest) {
+            val seen = Engine.sitting(w).any { it.id == c.id }
+            Tool(if (seen) Ic.NAP else Ic.SUN, if (seen) tr("В дупло", "To the hollow") else tr("На виду", "In sight")) {
+                val before = Engine.sitting(w).map { it.id }.toSet()
+                store.setShown(c.id, !seen)
+                val after = Engine.sitting(store.now())
+                val left = w.creatures.firstOrNull { it.id in before && it.id != c.id && after.none { a -> a.id == it.id } }
+                val came = after.firstOrNull { it.id !in before && it.id != c.id }
+                Ui.toast = if (seen) tr("${c.name} спит в дупле.", "${c.name} sleeps in the hollow.") + (came?.let { tr(" На виду теперь ${it.name}.", " ${it.name} sits in sight now.") } ?: "")
+                    else tr("${c.name} сидит в гнезде на виду.", "${c.name} sits in the nest in sight.") + (left?.let { tr(" ${it.name} уходит спать в дупло.", " ${it.name} goes to sleep in the hollow.") } ?: "")
+            }
+        }
         if (Engine.canTravel(w, c)) Tool(Ic.TRAVEL, tr("В путь", "Journey")) { Ui.sending = c.id; Ui.creature = null; Ui.go(Screen.Map) }
         if (Engine.canKin(w, c, today)) Tool(Ic.KIN, tr("Свить гнездо", "Nest together")) { Ui.kinFor = c.id }
         if (c.stage == 2) Tool(Ic.SKY, tr("В небо", "To the sky"), onClick = onSky)

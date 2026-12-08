@@ -104,6 +104,23 @@ object Engine {
     fun residents(w: World): List<Creature> =
         w.creatures.filter { it.home && it.free }.sortedWith(compareByDescending<Creature> { it.fav }.thenByDescending { it.id }).take(NEST)
 
+    const val SEATS = 3
+
+    /**
+     * The residents who sit in the nest in sight (#13): the ones picked first, then the others as before, never one
+     * sent to the hollow; the favourite takes the middle seat.
+     */
+    fun sitting(w: World): List<Creature> {
+        val res = residents(w).filter { it.id !in w.hidden }
+        val picked = w.shown.mapNotNull { id -> res.firstOrNull { it.id == id } }
+        return (picked + res.filter { it !in picked }).take(SEATS).sortedByDescending { it.fav }
+    }
+
+    /** Sends a resident out into sight, or into the hollow. */
+    fun setShown(w: World, id: Long, on: Boolean): World =
+        if (on) w.copy(shown = (listOf(id) + (w.shown - id)).take(NEST), hidden = w.hidden - id)
+        else w.copy(shown = w.shown - id, hidden = w.hidden + id)
+
     fun gifts(w: World): Set<Gift> = residents(w).map { it.sp.gift }.toSet()
 
     /** Families raised faster by a GROW resident. */

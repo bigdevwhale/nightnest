@@ -82,6 +82,15 @@ object Spots {
     val nest = mapOf("spring" to (.45f to .47f), "summer" to (.47f to .44f), "autumn" to (.45f to .42f), "winter" to (.46f to .435f))
     /** Three sit in the nest side by side, an eighth of the picture apart; the rest of the residents sleep in the hollow of the tree. */
     val seats = listOf(0f, -1f, 1f)
+    /** The bowl's inner front edge on each picture: centre x, half width, y at its ends and in the middle (#13). */
+    val bowl = mapOf(
+        "spring" to listOf(.455f, .19f, .465f, .515f),
+        "summer" to listOf(.46f, .20f, .44f, .485f),
+        "autumn" to listOf(.465f, .18f, .415f, .45f),
+        "winter" to listOf(.46f, .17f, .445f, .472f),
+    )
+    /** How deep the sitters sink behind the front edge, as a part of the picture's height. */
+    const val SINK = .016f
     val moon = .80f to .165f
 }
 
@@ -89,7 +98,7 @@ object Spots {
 fun NestScreen(store: Store, w: World) {
     val today = store.today()
     val season = Season.of(today).key
-    val res = Engine.residents(w)
+    val sitting = Engine.sitting(w)
     val now = LocalTime.now()
     val dayTime = now.hour in 9..17
     val fog = Engine.fog(w, today)
@@ -108,17 +117,20 @@ fun NestScreen(store: Store, w: World) {
             // the middle seat first, then left and right; the favourite takes the middle
             // sizes follow the nest on the picture, so three always fit side by side; the favourite sits in the middle, drawn last
             val full = w(.12f)
-            val sitting = res.take(Spots.seats.size)
+            val (bx, brx, bside, bbottom) = Spots.bowl.getValue(season)
             for (i in sitting.indices.reversed()) {
                 val c = sitting[i]
                 val size = full * stageScale(c.stage)
                 val pose = if (sleeping || dayTime && i > 0) Pose.ASLEEP else Pose.of(c)
-                At(nx + Spots.seats[i] * .125f, ny, size) {
+                // feet a little below the bowl's front edge, so the rim hides them and they sit in, not on, the nest
+                val fx = bx + Spots.seats[i] * .125f
+                At(fx, rim(fx, bx, brx, bside, bbottom) + Spots.SINK, size) {
                     Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { Ui.creature = c.id }) {
                         CreaturePic(c, size, pose = pose, today = today)
                     }
                 }
             }
+            Front("nest_$season", bx, brx, bside + .004f, bbottom + .004f)
             // tonight's egg rests in front, on the rim
             val eggKind = ev?.egg?.let { id -> w.eggs.firstOrNull { it.id == id }?.kind } ?: if (ev != null) "plain" else null
             if (eggKind != null) At(nx, ny + .025f, 40.dp) { EggPic(eggKind, 40.dp) }

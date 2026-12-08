@@ -6,6 +6,19 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.5.0] - 2026-12-08
+
+### Added
+- **Who sits in sight (#13).** A resident's sheet has «In sight» / «To the hollow»: pick which three of the seven sit in the nest on the main screen; the others sleep in the hollow.
+
+### Changed
+- **The three sit in the nest, not on it (#13).** They used to stand on the far rim; now they sink into the bowl, and its front edge of twigs is drawn over them, on all four season pictures.
+
+<!-- tg
+Питомцы теперь сидят в гнезде, а не стоят на его краю: передний край из веток закрывает их снизу.
+В карточке жильца можно выбрать, кто сидит на виду, а кто спит в дупле.
+-->
+
 ## [1.4.1] - 2026-12-05
 
 ### Fixed

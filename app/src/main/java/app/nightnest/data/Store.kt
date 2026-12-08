@@ -158,6 +158,7 @@ class Store(private val ctx: Context, private val scope: CoroutineScope) {
     fun send(id: Long, p: Place) = update { Engine.send(it, id, p, today()) }
     fun kin(a: Long, b: Long) = update { Engine.kin(it, a, b, today()) }
     fun setHome(id: Long, home: Boolean) = update { Engine.setHome(it, id, home) }
+    fun setShown(id: Long, on: Boolean) = update { Engine.setShown(it, id, on) }
     fun fav(id: Long) = update { Engine.setFav(it, id) }
     fun toSky(id: Long) = update { Engine.toSky(it, id, today()) }
     fun rename(id: Long, name: String) = update { w -> w.copy(creatures = w.creatures.map { if (it.id == id) it.copy(name = name.trim().take(24).ifEmpty { it.name }) else it }) }
