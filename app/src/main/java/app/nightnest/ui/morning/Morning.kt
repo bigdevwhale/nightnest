@@ -120,10 +120,16 @@ fun MorningScreen(store: Store, w: World) {
     var feel by remember { mutableIntStateOf(0) }
     var ritual by remember { mutableStateOf(w.evening?.ritual ?: emptyList()) }
     var latency by remember { mutableIntStateOf(Latency.NONE) }
+    // what was noted in the night comes in already filled (#16)
+    val ev = w.evening
+    var wakings by remember { mutableIntStateOf((ev?.wakings ?: 0).coerceAtMost(3)) }
+    var awake by remember { mutableIntStateOf(ev?.takeIf { it.wakings > 0 }?.let { e -> app.nightnest.domain.Sleep.AWAKE.minBy { kotlin.math.abs(it - e.awake) } } ?: 0) }
+    var up by remember { mutableStateOf(false) }
     var factors by remember { mutableStateOf(listOf<String>()) }
     var page by remember { mutableIntStateOf(0) }
-    var dream by remember { mutableStateOf("") }
+    var dream by remember { mutableStateOf(ev?.dream ?: "") }
     var lucid by remember { mutableStateOf(false) }
+    var mood by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf(listOf<String>()) }
     var touched by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
@@ -157,13 +163,16 @@ fun MorningScreen(store: Store, w: World) {
                         TimeBox(tr("Встали", "Up"), Engine.clock(wake), Modifier.weight(1f),
                             onMinus = { hand = true; wake -= 600_000L }, onPlus = { hand = true; wake += 600_000L }) { editing = "wake" }
                     }
-                    val mins = ((wake - bed) / 60_000L).toInt()
+                    val inBed = ((wake - bed) / 60_000L).toInt().coerceAtLeast(0)
+                    // falling asleep and lying awake come off the sleep itself (#14, #16)
+                    val mins = app.nightnest.domain.Sleep.asleep(inBed, latency, if (wakings > 0) awake else 0)
                     Text(
-                        tr("Сон: ", "Sleep: ") + dur(mins.coerceAtLeast(0)) + when { fromHealth -> tr(" · из Health Connect", " · from Health Connect"); auto != null -> tr(" · по экрану телефона", " · from the phone's screen"); else -> "" },
+                        tr("Сон: ", "Sleep: ") + dur(mins) + (if (mins < inBed - 4) tr(" (в постели ", " (in bed ") + dur(inBed) + ")" else "") + when { fromHealth -> tr(" · из Health Connect", " · from Health Connect"); auto != null -> tr(" · по экрану телефона", " · from the phone's screen"); else -> "" },
                         style = T.small, modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally),
                     )
                     Text(tr("Как быстро уснули?", "How soon did you fall asleep?"), style = T.small, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                     LatencyChips(latency) { latency = it }
+                    WakingBlock(wakings, awake, up, { wakings = it; if (it > 0 && awake == 0) awake = 5 }, { awake = it }, { up = it })
                 }
                 Spacer(Modifier.height(14.dp))
                 Column(Modifier.fillMaxWidth().velvet(20.dp).padding(horizontal = 8.dp, vertical = 12.dp)) {
@@ -209,6 +218,8 @@ fun MorningScreen(store: Store, w: World) {
                 }
                 Text(tr("О чём был сон? Из этого вырастет остров.", "What was it about? An island grows from it."), style = T.small, modifier = Modifier.padding(top = 12.dp))
                 app.nightnest.ui.kit.TagPicker(tags, remember { app.nightnest.domain.Tags.known(w) }) { touched = true; tags = it }
+                // how it felt, apart from what it was about
+                app.nightnest.ui.kit.MoodChips(mood) { mood = it }
                 // a lucid dream: the clearlings come for it
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(14.dp))
@@ -229,15 +240,21 @@ fun MorningScreen(store: Store, w: World) {
                 Btn(if (dream.isBlank()) tr("Разбудить яйцо", "Wake the egg") else tr("Записать сон и разбудить яйцо", "Save the dream and wake the egg"), Modifier.fillMaxWidth()) {
                     Ui.report = store.morning(
                         Morning(bed, wake, quality, if (feel == 0) 3 else feel, dream, if (dream.isBlank()) emptyList() else tags, ritual, lucid = lucid,
-                            latency = latency, factors = factors,
+                            latency = latency, factors = factors, wakings = wakings, awake = if (wakings > 0) awake else 0, up = wakings > 0 && up, mood = mood,
                             source = when { fromHealth -> "health"; auto != null -> "screen"; (w.evening?.bed ?: 0L) > 0 -> "evening"; else -> "hand" }),
                         today,
                     )
                     Ui.replace(Screen.Hatch)
                 }
-                if (dream.isBlank() && !lucid) Link(tr("Сон не помню", "I don't remember"), Modifier.align(Alignment.CenterHorizontally)) {
-                    Ui.report = store.morning(Morning(bed, wake, quality, if (feel == 0) 3 else feel, ritual = ritual, latency = latency, factors = factors), today)
-                    Ui.replace(Screen.Hatch)
+                if (dream.isBlank() && !lucid && mood.isEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    fun done(none: Boolean) {
+                        Ui.report = store.morning(Morning(bed, wake, quality, if (feel == 0) 3 else feel, ritual = ritual, latency = latency, factors = factors,
+                            wakings = wakings, awake = if (wakings > 0) awake else 0, up = wakings > 0 && up, noDream = none), today)
+                        Ui.replace(Screen.Hatch)
+                    }
+                    Link(tr("Сон не помню", "I don't remember")) { done(false) }
+                    // a night with no dreams at all is a thing of its own: it goes to the empty island (#10)
+                    Link(tr("Ничего не снилось", "Nothing was dreamt")) { done(true) }
                 }
             }
         }
@@ -391,6 +408,22 @@ private fun Cracks(n: Int, modifier: Modifier) {
     }
 }
 
+/** Woken in the night (#16): how often, how long awake in all, whether you got up. */
+@Composable
+fun WakingBlock(wakings: Int, awake: Int, up: Boolean, onWakings: (Int) -> Unit, onAwake: (Int) -> Unit, onUp: (Boolean) -> Unit) {
+    Text(tr("Просыпались ночью?", "Woke in the night?"), style = T.small, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+    Wrap(gap = 6.dp) {
+        for ((k, t) in listOf(0 to tr("Нет", "No"), 1 to tr("Раз", "Once"), 2 to tr("Два раза", "Twice"), 3 to tr("Чаще", "More"))) Chip(t, wakings == k) { onWakings(k) }
+    }
+    if (wakings > 0) {
+        Text(tr("Сколько не спали в сумме?", "How long were you awake in all?"), style = T.small, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+        Wrap(gap = 6.dp) {
+            for (m in app.nightnest.domain.Sleep.AWAKE) Chip(app.nightnest.domain.Sleep.awakeTitle(m), awake == m) { onAwake(m) }
+            Chip(tr("Вставали, что-то делали", "Got up and did something"), up) { onUp(!up) }
+        }
+    }
+}
+
 /** How long it took to fall asleep: a few rough answers; a second tap takes the answer back. */
 @Composable
 fun LatencyChips(value: Int, onChange: (Int) -> Unit) {
@@ -402,11 +435,16 @@ fun LatencyChips(value: Int, onChange: (Int) -> Unit) {
 fun FactorChips(store: Store, w: World, chosen: List<String>, onChange: (List<String>) -> Unit) {
     fun flip(k: String) = onChange(if (k in chosen) chosen - k else chosen + k)
     val own = (w.settings.ownFactors + chosen.filter { Own.isOwn(it) }).distinct()
-    Wrap(gap = 6.dp) {
-        for (f in Factor.entries) Chip(f.title, f.name in chosen) { flip(f.name) }
-        for (k in own) Chip(Own.text(k), k in chosen) { flip(k) }
-        AddChip(tr("другое", "something else"), tr("Например, температура", "E.g. a fever")) { t ->
-            store.addOwnFactor(t)?.let { if (it !in chosen) onChange(chosen + it) }
+    val goodOwn = w.settings.goodFactors
+    // what helps, then what gets in the way (#17); each takes your own
+    for (good in listOf(true, false)) {
+        Text(if (good) tr("Помогало", "Helped") else tr("Мешало", "Got in the way"), style = T.tiny.copy(color = C.silver), modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+        Wrap(gap = 6.dp) {
+            for (f in Factor.entries.filter { it.good == good }) Chip(f.title, f.name in chosen) { flip(f.name) }
+            for (k in own.filter { (it in goodOwn) == good }) Chip(Own.text(k), k in chosen) { flip(k) }
+            AddChip(tr("своё", "your own"), if (good) tr("Например, медитация", "E.g. meditation") else tr("Например, температура", "E.g. a fever")) { t ->
+                store.addOwnFactor(t, good)?.let { if (it !in chosen) onChange(chosen + it) }
+            }
         }
     }
 }
@@ -424,7 +462,8 @@ private fun FactorBlock(store: Store, w: World, chosen: List<String>, open: Bool
         Text(if (on) "▴" else "▾", style = T.small)
     }
     if (on) {
-        Text(tr("Чтобы было видно: дело было не в вас, а, скажем, в температуре.", "So it shows it wasn't you, but, say, a fever."), style = T.tiny, modifier = Modifier.padding(bottom = 6.dp))
+        Text(tr("И хорошее, и плохое: прогулка, тёплый душ или, скажем, температура. В статистике будет видно, что помогает спать, а что мешает.",
+            "The good and the bad: a walk, a warm shower or, say, a fever. The statistics will show what helps you sleep and what gets in the way."), style = T.tiny, modifier = Modifier.padding(bottom = 6.dp))
         FactorChips(store, w, chosen, onChange)
     }
 }

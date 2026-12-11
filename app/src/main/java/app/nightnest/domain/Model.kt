@@ -26,8 +26,36 @@ data class Night(
     val source: String = "hand",
     /** A lucid dream: in the dream it was clear that it was a dream. */
     val lucid: Boolean = false,
+    /** Times woken in the night (#16); 0 when not noted. */
+    val wakings: Int = 0,
+    /** Minutes lain awake in the night in all, roughly (#16). */
+    val awake: Int = 0,
+    /** Got up in the night and did something (#16). */
+    val up: Boolean = false,
+    /** «Nothing was dreamt» (#10): an empty island, not a forgotten dream. */
+    val noDream: Boolean = false,
+    /** How the dream felt, apart from what it was about: a [DreamMood] name, "" when not noted. */
+    val mood: String = "",
 ) {
-    val minutes get() = ((wake - bed) / 60_000L).toInt()
+    /** From going to bed to getting up. */
+    val inBed get() = ((wake - bed) / 60_000L).toInt()
+    /** Sleep itself (#14): time in bed less falling asleep and lying awake in the night. */
+    val minutes get() = Sleep.asleep(inBed, latency, awake)
+}
+
+/** Sleep out of time in bed (#14, #16). */
+object Sleep {
+    fun asleep(inBed: Int, latency: Int, awake: Int) = (inBed - latency.coerceAtLeast(0) - awake.coerceAtLeast(0)).coerceAtLeast(inBed.coerceAtLeast(0) / 4)
+    /** Rough answers for lying awake in the night, minutes. */
+    val AWAKE = listOf(5, 15, 30, 60, 90, 120)
+    fun awakeTitle(min: Int) = when {
+        min <= 5 -> tr("Сразу снова уснули", "Fell asleep again at once")
+        min <= 15 -> tr("Минут 15", "About 15 min")
+        min <= 30 -> tr("Полчаса", "Half an hour")
+        min <= 60 -> tr("Около часа", "About an hour")
+        min <= 90 -> tr("Полтора часа", "An hour and a half")
+        else -> tr("Два часа и больше", "Two hours or more")
+    }
 }
 
 @Serializable
@@ -93,7 +121,11 @@ data class Return(val creature: Long, val place: String, val finds: List<Find>, 
 
 /** The evening in progress: the egg laid, the ritual steps done, the time you went to bed (0 = not yet). */
 @Serializable
-data class Evening(val day: Long, val egg: Long = 0, val ritual: List<String> = emptyList(), val bed: Long = 0)
+data class Evening(
+    val day: Long, val egg: Long = 0, val ritual: List<String> = emptyList(), val bed: Long = 0,
+    /** Woken in the night and noted right then (#16): since when awake now (0 – asleep), how often, minutes awake, a dream jotted down. */
+    val awakeAt: Long = 0, val wakings: Int = 0, val awake: Int = 0, val dream: String = "",
+)
 
 /** This week's guest from far away; it stays after enough steady nights. */
 @Serializable
@@ -114,6 +146,8 @@ data class Settings(
     val ownIcons: Map<String, String> = emptyMap(),
     /** Things that touch your sleep that you named yourself (Own keys). */
     val ownFactors: List<String> = emptyList(),
+    /** Those of [ownFactors] that help sleep (#17); the rest get in the way. */
+    val goodFactors: List<String> = emptyList(),
     /** normal · shift (shift work: steady = steady length) · baby (a little one at home: broken nights are no one's fault). */
     val mode: String = "normal",
     val remind: Boolean = true,

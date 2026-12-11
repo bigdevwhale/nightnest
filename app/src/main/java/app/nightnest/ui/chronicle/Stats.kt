@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -208,33 +209,87 @@ fun StatsBody(store: Store, w: World) {
                         }
                     }
                 }
-                // ——— what got in the way ———
+                // ——— how the dreams felt, against the nights ———
+                item {
+                    val felt = ns.filter { app.nightnest.domain.DreamMood.of(it.mood) != null }
+                    if (felt.isNotEmpty()) {
+                        Section(tr("Каким был сон", "How the dreams felt"), tr("Отдельно от того, о чём сон.", "Apart from what they were about."))
+                        val by = app.nightnest.domain.DreamMood.entries.map { m -> m to felt.count { it.mood == m.name } }.filter { it.second > 0 }
+                        val top = by.maxOf { it.second }
+                        for ((m, c) in by) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                            Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(m.colour)))
+                            Spacer(Modifier.width(8.dp))
+                            Text(m.title, style = T.small.copy(color = C.cream), maxLines = 1, modifier = Modifier.width(120.dp))
+                            Line(c / top.toFloat(), Modifier.weight(1f))
+                            Text("$c", style = T.small.copy(color = C.cream), textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
+                        }
+                        // when anxious and scary dreams come: after poor nights, after something that touched the night
+                        fun tense(l: List<app.nightnest.domain.Night>) = if (l.isEmpty()) 0 else l.count { app.nightnest.domain.DreamMood.of(it.mood)!!.tense } * 100 / l.size
+                        val base = tense(felt)
+                        val lines = buildList {
+                            val poor = felt.filter { it.quality <= 2 }; val good = felt.filter { it.quality >= 3 }
+                            if (poor.size >= 3 && good.size >= 3 && tense(poor) - tense(good) >= 15)
+                                add(tr("После плохих ночей тревожные и страшные сны – ${tense(poor)}%, после хороших – ${tense(good)}%.",
+                                    "After poor nights ${tense(poor)}% of dreams are anxious or scary; after good ones ${tense(good)}%."))
+                            val fs = felt.flatMap { it.factors }.distinct().mapNotNull { k ->
+                                val with = felt.filter { k in it.factors }
+                                if (with.size >= 3 && tense(with) - base >= 15) k to tense(with) else null
+                            }.sortedByDescending { it.second }.take(2)
+                            for ((k, p) in fs) add(tr("С пометкой «${factorTitle(k)}» тревожных и страшных снов $p%, а обычно $base%.",
+                                "With “${factorTitle(k)}” $p% of dreams are anxious or scary; usually $base%."))
+                        }
+                        for (l in lines) Text(l, style = T.small.copy(color = C.cream), modifier = Modifier.padding(top = 6.dp))
+                        if (lines.isEmpty() && felt.size < 10) Text(tr("Отмечайте, каким был сон, – со временем здесь станет видно, что приносит тревожные сны.",
+                            "Note how dreams feel – in time this shows what brings the anxious ones."), style = T.tiny, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+                // ——— what touched the nights: what helped and what got in the way (#17) ———
                 item {
                     val touched = ns.filter { it.factors.isNotEmpty() }
                     if (touched.isNotEmpty()) {
-                        Section(tr("Что мешало спать", "What got in the way"), tr("Сколько ночей и как они прошли.", "How many nights, and how they went."))
-                        val counts = ns.flatMap { it.factors }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(6)
+                        val clean = ns.filter { it.factors.isEmpty() }
+                        // built-in ones know their side; your own ones were added under «helped» or «got in the way»
+                        fun helps(k: String): Boolean = app.nightnest.domain.Factor.of(k)?.good ?: (k in w.settings.goodFactors)
+                        val counts = ns.flatMap { it.factors }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
                         val top = counts.first().value
-                        for ((k, c) in counts) {
-                            val q = ns.filter { k in it.factors }.map { it.quality }.average().roundToInt().coerceIn(1, 5)
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-                                MoonPhase(q / 10.0, Modifier.size(18.dp), glow = false)
-                                Spacer(Modifier.width(8.dp))
-                                Text(factorTitle(k), style = T.small.copy(color = C.cream), maxLines = 1, modifier = Modifier.width(140.dp))
-                                Line(c / top.toFloat(), Modifier.weight(1f))
-                                Text("$c", style = T.small.copy(color = C.cream), textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
+                        Section(tr("Что влияло на сон", "What touched the nights"), tr("Сколько ночей и как они прошли.", "How many nights, and how they went."))
+                        for ((title, list) in listOf(tr("Помогало", "Helped") to counts.filter { helps(it.key) }.take(5), tr("Мешало", "Got in the way") to counts.filter { !helps(it.key) }.take(5))) {
+                            if (list.isEmpty()) continue
+                            Text(title, style = T.small.copy(color = C.silver), modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                            for ((k, c) in list) {
+                                val q = ns.filter { k in it.factors }.map { it.quality }.average().roundToInt().coerceIn(1, 5)
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                                    MoonPhase(q / 10.0, Modifier.size(18.dp), glow = false)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(factorTitle(k), style = T.small.copy(color = C.cream), maxLines = 1, modifier = Modifier.width(140.dp))
+                                    Line(c / top.toFloat(), Modifier.weight(1f))
+                                    Text("$c", style = T.small.copy(color = C.cream), textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
+                                }
                             }
                         }
-                        val clean = ns.filter { it.factors.isEmpty() }
-                        if (clean.size >= 3) {
+                        val bad = ns.filter { n -> n.factors.any { !helps(it) } }
+                        if (clean.size >= 3 && bad.isNotEmpty()) {
                             val a = clean.map { it.quality }.average().roundToInt().coerceIn(1, 5)
-                            val b = touched.map { it.quality }.average().roundToInt().coerceIn(1, 5)
+                            val b = bad.map { it.quality }.average().roundToInt().coerceIn(1, 5)
                             Text(
                                 tr("Когда ничего не мешает, ночь обычно «${QUALITY[a - 1]}», а с помехами – «${QUALITY[b - 1]}».",
                                     "When nothing gets in the way, a night is usually “${QUALITY[a - 1]}”; with something in the way – “${QUALITY[b - 1]}”."),
                                 style = T.small.copy(color = C.cream), modifier = Modifier.padding(top = 6.dp),
                             )
                         }
+                    }
+                }
+                // ——— waking in the night (#16) ———
+                item {
+                    val woke = ns.filter { it.wakings > 0 }
+                    if (woke.isNotEmpty()) {
+                        Section(tr("Ночные пробуждения", "Waking in the night"))
+                        Share(tr("Ночи с пробуждениями", "Nights with waking"), woke.size, ns.size)
+                        Text(
+                            tr("Не спали в такие ночи в среднем ${dur(woke.map { it.awake }.average().roundToInt())}", "Awake on such nights ${dur(woke.map { it.awake }.average().roundToInt())} on average") +
+                                (woke.count { it.up }.takeIf { it > 0 }?.let { tr(", вставали – в $it из них", ", got up on $it of them") } ?: "") + ".",
+                            style = T.small.copy(color = C.cream), modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                 }
                 // ——— the ritual ———

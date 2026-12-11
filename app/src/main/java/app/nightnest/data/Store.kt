@@ -107,16 +107,29 @@ class Store(private val ctx: Context, private val scope: CoroutineScope) {
     fun removeOwnStep(key: String) = settings { s -> s.copy(ownSteps = s.ownSteps - key, ritual = s.ritual - key, ownIcons = s.ownIcons - key) }
 
     /** Adds a factor of your own; returns its key, or null for empty words. */
-    fun addOwnFactor(text: String): String? {
+    fun addOwnFactor(text: String, good: Boolean = false): String? {
         if (text.isBlank()) return null
         val k = Own.key(text)
         // words that name a factor already on the list pick that one
         Factor.entries.firstOrNull { f -> listOf(f.ru, f.en).any { it.equals(Own.text(k), ignoreCase = true) } }?.let { return it.name }
-        settings { s -> if (k in s.ownFactors) s else s.copy(ownFactors = s.ownFactors + k) }
+        settings { s ->
+            s.copy(ownFactors = if (k in s.ownFactors) s.ownFactors else s.ownFactors + k,
+                goodFactors = if (good) (s.goodFactors + k).distinct() else s.goodFactors - k)
+        }
         return k
     }
 
-    fun removeOwnFactor(key: String) = settings { s -> s.copy(ownFactors = s.ownFactors - key) }
+    /** Woken in the night: the clock of lying awake starts (#16). */
+    fun nightWake() = update { w -> w.evening?.takeIf { it.bed > 0 && it.awakeAt == 0L }?.let { w.copy(evening = it.copy(awakeAt = System.currentTimeMillis())) } ?: w }
+
+    /** Back to sleep: the waking is counted, a dream jotted down kept for the morning. */
+    fun nightBack(dream: String) = update { w ->
+        val e = w.evening ?: return@update w
+        val mins = if (e.awakeAt > 0) ((System.currentTimeMillis() - e.awakeAt) / 60_000L).toInt().coerceIn(1, 180) else 0
+        w.copy(evening = e.copy(awakeAt = 0, wakings = e.wakings + (if (e.awakeAt > 0) 1 else 0), awake = e.awake + mins, dream = dream.trim()))
+    }
+
+    fun removeOwnFactor(key: String) = settings { s -> s.copy(ownFactors = s.ownFactors - key, goodFactors = s.goodFactors - key) }
 
     fun startEvening(egg: Long) = update { it.copy(evening = Evening(today(), egg = egg, ritual = it.evening?.ritual ?: emptyList())) }
 

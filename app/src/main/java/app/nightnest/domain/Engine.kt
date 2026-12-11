@@ -46,6 +46,8 @@ data class Morning(
     val dream: String = "", val tags: List<String> = emptyList(), val ritual: List<String> = emptyList(),
     val egg: Long = 0, val source: String = "hand", val lucid: Boolean = false,
     val latency: Int = Latency.NONE, val factors: List<String> = emptyList(),
+    val wakings: Int = 0, val awake: Int = 0, val up: Boolean = false, val noDream: Boolean = false,
+    val mood: String = "",
 )
 
 /**
@@ -161,7 +163,7 @@ object Engine {
         val night = Night(
             day = today, bed = m.bed, wake = m.wake, quality = m.quality, feel = m.feel,
             dream = m.dream.trim(), tags = m.tags, ritual = m.ritual, source = m.source, lucid = m.lucid,
-            latency = m.latency, factors = m.factors,
+            latency = m.latency, factors = m.factors, wakings = m.wakings, awake = m.awake, up = m.up, noDream = m.noDream && m.dream.isBlank(), mood = if (m.noDream) "" else m.mood,
         )
         val x = facts(night, w.settings)
         val lastBefore = w.nights.filter { it.day < today }.maxOfOrNull { it.day }
@@ -473,7 +475,8 @@ object Engine {
         return Constellations.update(w2, today).first
     }
 
-    fun editNight(w: World, n: Night): World = w.copy(nights = w.nights.map { if (it.day == n.day) n.copy(hatched = it.hatched) else it })
+    /** A dream written later takes the night off the empty island (#10, #15). */
+    fun editNight(w: World, n: Night): World = w.copy(nights = w.nights.map { if (it.day == n.day) n.copy(hatched = it.hatched, noDream = n.noDream && n.dream.isBlank()) else it })
 
     fun deleteNight(w: World, day: Long): World = w.copy(nights = w.nights.filter { it.day != day })
 

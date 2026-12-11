@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -241,7 +242,8 @@ fun Field(
         if (tfv.text != value) tfv = TextFieldValue(value, TextRange(value.length))
         BasicTextField(
             tfv, { tfv = it; if (it.text != value) onChange(it.text) },
-            Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier), textStyle = style, singleLine = single, maxLines = if (single) 1 else lines,
+            // a written page takes the whole frame, so a tap anywhere in it starts writing
+            Modifier.fillMaxWidth().then(if (single) Modifier else Modifier.fillMaxHeight()).then(if (focus != null) Modifier.focusRequester(focus) else Modifier), textStyle = style, singleLine = single, maxLines = if (single) 1 else lines,
             cursorBrush = SolidColor(C.moonlight),
             keyboardOptions = KeyboardOptions(imeAction = done), keyboardActions = KeyboardActions(onAny = { onDone() }),
         )

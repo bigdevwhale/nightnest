@@ -178,6 +178,10 @@ def main():
                 fr.thumbnail((300, 300), Image.LANCZOS)
                 save(fr, f"isle_{start + n}")
             print(sheet)
+    f = SHEETS / "isle_empty.png"
+    if f.exists() and (not want or "isle_empty" in want):
+        fr = frames(f, 1, 1)[0]; fr.thumbnail((300, 300), Image.LANCZOS); save(fr, "isle_empty")
+        print("isle_empty")
     f = SHEETS / "postcards.png"
     if f.exists() and (not want or "postcards" in want):
         for n, fr in enumerate(frames(f, 4, 3)):

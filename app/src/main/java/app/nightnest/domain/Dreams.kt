@@ -75,8 +75,25 @@ val STEP_EMOJI = listOf("💊", "🧘", "🙏", "🛁", "🎧", "🕯️", "🍵
 /** A ritual step's name, built-in or your own. */
 fun stepTitle(key: String) = Step.of(key)?.title ?: Own.text(key)
 
-/** What else touched the night: it wasn't the bedtime, it was the fever. */
-enum class Factor(val ru: String, val en: String) {
+/** How a dream felt, apart from what it was about: shown as the glow over its island and counted against the nights. */
+enum class DreamMood(val ru: String, val en: String, val colour: Long) {
+    CALM("Спокойный", "Calm", 0xFF7FB5B0),
+    JOY("Радостный", "Joyful", 0xFFE8BE6A),
+    ANXIOUS("Тревожный", "Anxious", 0xFF8C93B8),
+    SCARY("Страшный", "Scary", 0xFFB0607E),
+    STRANGE("Странный", "Strange", 0xFFB9A6EA);
+
+    val title get() = tr(ru, en)
+    /** Anxious or scary: the dreams worth watching against the nights. */
+    val tense get() = this == ANXIOUS || this == SCARY
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.name == key }
+    }
+}
+
+/** What touched a night; [good] ones help (#17): an evening walk counts as much as a late coffee. */
+enum class Factor(val ru: String, val en: String, val good: Boolean = false) {
     ILL("Болезнь", "Illness"),
     PAIN("Боль", "Pain"),
     MIGRAINE("Мигрень", "Migraine"),
@@ -88,7 +105,12 @@ enum class Factor(val ru: String, val en: String) {
     STUFFY("Душно или жарко", "Stuffy or hot"),
     SCREEN("Экран допоздна", "Screens late"),
     WOKEN("Будили", "Woken up"),
-    AWAY("Чужая кровать", "A strange bed");
+    AWAY("Чужая кровать", "A strange bed"),
+    WALK("Вечерняя прогулка", "An evening walk", true),
+    SPORT("Спорт днём", "Exercise in the day", true),
+    BATH("Тёплый душ или ванна", "A warm shower or bath", true),
+    AIR("Проветрили спальню", "Aired the bedroom", true),
+    CALM("Спокойный вечер", "A quiet evening", true);
 
     val title get() = tr(ru, en)
 

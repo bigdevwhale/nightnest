@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +64,7 @@ import app.nightnest.ui.kit.Link
 import app.nightnest.ui.kit.Pic
 import app.nightnest.ui.kit.Pose
 import app.nightnest.ui.kit.T
+import app.nightnest.ui.kit.Sheet
 import app.nightnest.ui.kit.TopBar
 import app.nightnest.ui.kit.velvet
 import java.time.LocalTime
@@ -161,6 +164,7 @@ fun NightScreen(store: Store, w: World) {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(20_000) } }
     val fav = Engine.residents(w).firstOrNull()
     val t = remember(now) { LocalTime.now() }
+    var nightOpen by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color(0xFF07090F))) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(40.dp))
@@ -201,9 +205,35 @@ fun NightScreen(store: Store, w: World) {
                 Noise.stop(ctx)
                 Ui.replace(Screen.Morning)
             }
-            Link(tr("Ещё не сплю", "Not asleep yet"), color = Color(0xFF8A7556)) {
-                store.notYet(); Noise.stop(ctx); Ui.home()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                // woke in the night: the time awake and a dream, noted right away (#16)
+                Link(tr("Проснулись ночью?", "Woke in the night?"), color = Color(0xFF8A7556)) { store.nightWake(); nightOpen = true }
+                Link(tr("Ещё не сплю", "Not asleep yet"), color = Color(0xFF8A7556)) {
+                    store.notYet(); Noise.stop(ctx); Ui.home()
+                }
             }
+        }
+        NightWake(store, w, nightOpen) { nightOpen = false }
+    }
+}
+
+
+/** Woken in the night (#16): the time awake counts by itself from the moment this opens; a dream can be jotted down. */
+@Composable
+fun BoxScope.NightWake(store: Store, w: World, open: Boolean, onClose: () -> Unit) {
+    // woken in the night: jot the dream down while it's fresh; the time awake counts by itself (#16)
+    val ev = w.evening
+    if (ev != null) {
+        var jot by remember(open) { mutableStateOf(ev.dream) }
+        fun back() { store.nightBack(jot); onClose() }
+        Sheet(open, { back() }) {
+            Text(tr("Не спится?", "Awake?"), style = T.title)
+            Text(tr("Время, пока вы не спите, посчитается само. Если что-то снилось – запишите, пока не забылось, утром сон будет уже на месте.",
+                "The time you lie awake counts by itself. If you were dreaming, jot it down before it fades: it will be waiting in the morning."), style = T.small, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+            app.nightnest.ui.kit.Field(jot, { jot = it }, tr("Что снилось…", "What you dreamt…"), Modifier.fillMaxWidth().height(150.dp), single = false, lines = 6)
+            if (ev.wakings > 0) Text(tr("Этой ночью уже просыпались: ${ev.wakings}", "Woken already tonight: ${ev.wakings}"), style = T.tiny, modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(12.dp))
+            Btn(tr("Снова спать", "Back to sleep"), Modifier.fillMaxWidth()) { back() }
         }
     }
 }

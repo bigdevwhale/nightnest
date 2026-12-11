@@ -6,6 +6,28 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.6.0] - 2026-12-11
+
+### Added
+- **Woken in the night (#16).** The morning asks «Woke in the night?» – once, twice, more – how long you lay awake and whether you got up. While asleep, «Woke in the night?» on the nest and the night clock opens a page where the time awake counts by itself and a dream can be jotted down; in the morning it is all filled in. Statistics get «Waking in the night».
+- **Nothing was dreamt (#10).** Besides «I don't remember» the morning has «Nothing was dreamt»; such nights gather on their own «No dreams» island.
+- **Your own tags (#18).** The dream islands have a «My tags» tab: a cloud of your own tags, bigger the more often they come; a tap lists those dreams.
+- **How the dream felt.** Apart from what it was about: calm, joyful, anxious, scary, strange. The islands glow with it and show the mix under the name; statistics show whether anxious dreams follow poor nights or something that touched the night.
+- **Write the dream later (#15).** If the morning went without a dream, the nest offers «Remembered the dream? Write it down».
+
+### Changed
+- **What helped, not only what got in the way (#17).** The factors are split into «Helped» (an evening walk, sport, a warm shower, an aired room, a calm evening, or your own) and «Got in the way»; statistics show both.
+- **Sleep is sleep (#14, #16).** Falling asleep and lying awake come off the night: «Sleep: 6 h 30 min (in bed 9 h)».
+
+### Fixed
+- A tap anywhere in a multi-line field starts writing, not only on its first line.
+
+<!-- tg
+Утро спрашивает, просыпались ли вы ночью, а ночью можно записать сон и спать дальше – время без сна посчитается само.
+Засыпание и бессонные минуты больше не входят в сон; в статистике видно, что помогает спать, а что мешает, и можно добавить своё хорошее.
+Новое на островах снов: «Без снов», облако своих тегов и настроение сна – спокойный, радостный, тревожный, страшный, странный.
+-->
+
 ## [1.5.0] - 2026-12-08
 
 ### Added

@@ -301,6 +301,12 @@ JOBS["decor"] = sheet("a sheet of twelve small cosy things to decorate a nest in
 JOBS["tiles1"] = tiles(TILES1[:8])
 JOBS["tiles2"] = tiles(TILES1[8:])
 JOBS["postcards"] = postcards()
+# «nothing was dreamt» (#10): the same island with nothing on it
+JOBS["isle_empty"] = HEAD + f"""Image: ONE small floating dream island for a cosy sleep app, painted exactly like a set of other islands: a small chunk of earth with soft short grass on top and soft roots and stones hanging below it, floating in the air.
+On top there is NOTHING at all: just the bare quiet grass with two or three tiny pale wildflowers – an empty, peaceful island waiting for a dream.
+{OBJ}
+No people, no animals, no buildings, no trees, NO faces anywhere.
+Layout: ONE flat, solid, perfectly uniform pure magenta (#FF00FF) background, square picture. The island centred, about 75% of the width, with clear margin; no text, no letters, no frames."""
 JOBS["ritual"] = icons(RITUAL, 4, 3)
 JOBS["icons1"] = icons(ICONS1, 4, 4)
 JOBS["icons2"] = icons(ICONS2, 4, 3)

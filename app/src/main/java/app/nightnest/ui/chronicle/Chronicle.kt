@@ -192,6 +192,9 @@ private fun BoxScope.NightSheet(w: World, store: Store, day: Long, onClose: () -
     var quality by remember(day) { mutableIntStateOf(n?.quality ?: 3) }
     var latency by remember(day) { mutableIntStateOf(n?.latency ?: Latency.NONE) }
     var factors by remember(day) { mutableStateOf(n?.factors ?: emptyList()) }
+    var wakings by remember(day) { mutableIntStateOf(n?.wakings ?: 0) }
+    var awake by remember(day) { mutableIntStateOf(n?.awake ?: 0) }
+    var up by remember(day) { mutableStateOf(n?.up ?: false) }
     var editing by remember(day) { mutableStateOf<String?>(null) }
     var confirmDelete by remember(day) { mutableStateOf(false) }
     var dreamEdit by remember(day) { mutableStateOf(false) }
@@ -210,14 +213,16 @@ private fun BoxScope.NightSheet(w: World, store: Store, day: Long, onClose: () -
         Wrap(Modifier.padding(vertical = 10.dp), gap = 6.dp) { for (q in 1..5) Chip(QUALITY[q - 1], quality == q) { quality = q } }
         Text(tr("Как быстро уснули", "How soon you fell asleep"), style = T.small, modifier = Modifier.padding(bottom = 6.dp))
         LatencyChips(latency) { latency = it }
+        app.nightnest.ui.morning.WakingBlock(wakings, awake, up, { wakings = it; if (it > 0 && awake == 0) awake = 5 }, { awake = it }, { up = it })
         Text(tr("Что повлияло на сон", "What touched the night"), style = T.small, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
         FactorChips(store, w, factors) { factors = it }
         Spacer(Modifier.height(12.dp))
         val bedT = Engine.at(day - 1, 0) + Engine.eve(bed) * 60_000L
         val wakeT = Engine.at(day, wake)
         Btn(if (n == null) tr("Записать ночь", "Write the night") else tr("Сохранить", "Save"), Modifier.fillMaxWidth(), enabled = wakeT > bedT) {
-            if (n == null) store.addPast(Night(day, bedT, wakeT, quality, source = "hand", latency = latency, factors = factors))
-            else store.editNight(n.copy(bed = bedT, wake = wakeT, quality = quality, latency = latency, factors = factors))
+            val aw = if (wakings > 0) awake else 0
+            if (n == null) store.addPast(Night(day, bedT, wakeT, quality, source = "hand", latency = latency, factors = factors, wakings = wakings, awake = aw, up = wakings > 0 && up))
+            else store.editNight(n.copy(bed = bedT, wake = wakeT, quality = quality, latency = latency, factors = factors, wakings = wakings, awake = aw, up = wakings > 0 && up))
             onClose()
         }
         if (n == null) Text(tr("Задним числом яйцо не вылупится, но ночь попадёт в летопись и созвездия.", "No egg hatches for a past night, but it counts in the chronicle and the constellations."), style = T.tiny, modifier = Modifier.padding(top = 8.dp))
@@ -229,8 +234,8 @@ private fun BoxScope.NightSheet(w: World, store: Store, day: Long, onClose: () -
             }
         }
     }
-    if (n != null) DreamEditor(dreamEdit, n.dream, n.tags, n.lucid, remember(day) { app.nightnest.domain.Tags.known(w) }, { dreamEdit = false }) { d, tg, l ->
-        store.editNight(n.copy(dream = d, tags = tg, lucid = l))
+    if (n != null) DreamEditor(dreamEdit, n.dream, n.tags, n.lucid, n.mood, remember(day) { app.nightnest.domain.Tags.known(w) }, { dreamEdit = false }) { d, tg, l, md ->
+        store.editNight(n.copy(dream = d, tags = tg, lucid = l, mood = md))
     }
     editing?.let { which ->
         TimeDialog(if (which == "bed") tr("Во сколько легли", "Went to bed at") else tr("Во сколько встали", "Got up at"), if (which == "bed") bed else wake, { editing = null }) { m ->

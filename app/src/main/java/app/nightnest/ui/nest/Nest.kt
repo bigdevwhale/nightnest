@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +65,8 @@ import app.nightnest.ui.kit.EggPic
 import app.nightnest.ui.kit.Help
 import app.nightnest.ui.kit.Ic
 import app.nightnest.ui.kit.Link
+import app.nightnest.ui.kit.DreamEditor
+import app.nightnest.ui.evening.NightWake
 import app.nightnest.ui.kit.MoonPhase
 import app.nightnest.ui.kit.Pic
 import app.nightnest.ui.kit.Pose
@@ -109,6 +112,11 @@ fun NestScreen(store: Store, w: World) {
     val open = w.night(today) == null && !sleeping && now.hour in 4..17
     val morningFirst = sleeping || open && ev == null && now.hour >= 7
     val years = Engine.years(w, today)
+    // this morning is written but without a dream: it can still be added once it comes back (#15)
+    val todayNight = w.night(today)
+    val dreamLater = todayNight != null && todayNight.dream.isBlank() && !sleeping
+    var dreamOpen by remember { mutableStateOf(false) }
+    var nightOpen by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         Scene("nest_$season") {
@@ -164,12 +172,15 @@ fun NestScreen(store: Store, w: World) {
             Btn(main, Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                 Ui.go(if (morningFirst) Screen.Morning else Screen.Evening)
             }
-            if (open) {
+            if (dreamLater && !open) Link(tr("Вспомнился сон? Записать", "Remembered the dream? Write it down"), Modifier.align(Alignment.CenterHorizontally)) { dreamOpen = true }
+            else if (open) {
                 val other = if (morningFirst) tr("Ещё не ложились? Укладываться", "Not in bed yet? Time for bed")
                     else tr("Уже проснулись? Доброе утро", "Already up? Good morning")
                 Link(other, Modifier.align(Alignment.CenterHorizontally)) {
                     Ui.go(if (morningFirst) Screen.Evening else Screen.Morning)
                 }
+            } else if (sleeping) Link(tr("Проснулись ночью? Записать", "Woke in the night? Note it"), Modifier.align(Alignment.CenterHorizontally)) {
+                store.nightWake(); nightOpen = true
             } else Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Tool(Ic.BOOK, tr("Книга", "Book")) { Ui.go(Screen.Book) }
@@ -178,6 +189,11 @@ fun NestScreen(store: Store, w: World) {
                 Tool(Ic.MAP, tr("Карта", "Map"), badge = w.returns.isNotEmpty()) { if (w.returns.isNotEmpty()) Ui.returnOpen = true else Ui.go(Screen.Map) }
                 Tool(Ic.SKY, tr("Небо", "Sky")) { Ui.skyTab = 0; Ui.go(Screen.Sky) }
             }
+        }
+        NightWake(store, w, nightOpen) { nightOpen = false }
+        if (todayNight != null) DreamEditor(dreamOpen, todayNight.dream, todayNight.tags, todayNight.lucid, todayNight.mood,
+            remember { app.nightnest.domain.Tags.known(w) }, { dreamOpen = false }) { d, tg, l, md ->
+            store.editNight(todayNight.copy(dream = d, tags = tg, lucid = l, mood = md, noDream = todayNight.noDream && d.isBlank()))
         }
     }
 }

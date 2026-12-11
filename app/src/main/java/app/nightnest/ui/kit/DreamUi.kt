@@ -2,6 +2,9 @@ package app.nightnest.ui.kit
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -93,22 +96,42 @@ fun TagChips(tags: List<String>) {
     Wrap(Modifier.padding(vertical = 10.dp), gap = 6.dp) { for (t in tags) Chip(Tags.title(t), false) {} }
 }
 
+/** How the dream felt, apart from what it was about; a second tap takes it back. */
+@Composable
+fun MoodChips(mood: String, onChange: (String) -> Unit) {
+    Text(tr("Какой был сон?", "How did the dream feel?"), style = T.small, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+    Wrap(gap = 6.dp) {
+        for (m in app.nightnest.domain.DreamMood.entries) Row(
+            Modifier.clip(RoundedCornerShape(16.dp)).background(if (mood == m.name) Color(m.colour).copy(alpha = 0.45f) else Color(0x22101528))
+                .border(1.dp, if (mood == m.name) Color(m.colour) else C.edge, RoundedCornerShape(16.dp))
+                .clickable { onChange(if (mood == m.name) "" else m.name) }.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(m.colour)))
+            Spacer(Modifier.width(6.dp))
+            Text(m.title, style = T.small.copy(color = C.cream))
+        }
+    }
+}
+
 /** A dream written that morning, changed afterwards (#4): the words, the tags, whether it was lucid. */
 @Composable
-fun BoxScope.DreamEditor(open: Boolean, dream: String, tags: List<String>, lucid: Boolean, known: List<String>, onClose: () -> Unit,
-                         onSave: (String, List<String>, Boolean) -> Unit) {
+fun BoxScope.DreamEditor(open: Boolean, dream: String, tags: List<String>, lucid: Boolean, mood: String, known: List<String>, onClose: () -> Unit,
+                         onSave: (String, List<String>, Boolean, String) -> Unit) {
     Sheet(open, onClose, scroll = true) {
         if (!open) return@Sheet
         var text by remember(dream) { mutableStateOf(dream) }
         var chosen by remember(tags) { mutableStateOf(tags) }
         var clear by remember(lucid) { mutableStateOf(lucid) }
+        var feel by remember(mood) { mutableStateOf(mood) }
         Text(tr("Сон", "The dream"), style = T.title)
         Spacer(Modifier.height(8.dp))
         Field(text, { text = it }, tr("Расскажите сон своими словами…", "Tell the dream in your own words…"), Modifier.fillMaxWidth().height(170.dp), single = false, lines = 7)
         TagPicker(chosen, known) { chosen = it }
+        MoodChips(feel) { feel = it }
         Chip(tr("Осознанный сон", "A lucid dream"), clear) { clear = !clear }
         Spacer(Modifier.height(12.dp))
-        Btn(tr("Сохранить", "Save"), Modifier.fillMaxWidth()) { onSave(text.trim(), if (text.isBlank()) emptyList() else chosen, clear); onClose() }
+        Btn(tr("Сохранить", "Save"), Modifier.fillMaxWidth()) { onSave(text.trim(), if (text.isBlank()) emptyList() else chosen, clear, feel); onClose() }
     }
 }
 

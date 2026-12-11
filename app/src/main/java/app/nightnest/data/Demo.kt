@@ -65,8 +65,26 @@ object Demo {
             // a separate dice, so the rest of the demo's years stay as they were
             val x = kotlin.random.Random(day)
             val latency = if (x.nextFloat() < 0.7f) Latency.CHOICES[(if (ritual.isEmpty()) 1 else 0) + x.nextInt(4)] else Latency.NONE
-            val factors = if (quality <= 2 && x.nextFloat() < 0.6f) listOf(Factor.entries.random(x).name) else emptyList()
-            w = Engine.morning(w, Morning(bed, wake, quality, quality, dream, tags, ritual, egg, lucid = lucid, latency = latency, factors = factors), day, rnd).first
+            val bad = Factor.entries.filter { !it.good }; val good = Factor.entries.filter { it.good }
+            val y = kotlin.random.Random(day * 7 + 1)   // one more dice for waking, feeling and the good factors
+            val factors = (if (quality <= 2 && x.nextFloat() < 0.6f) listOf(bad.random(x).name) else emptyList()) +
+                (if (quality >= 4 && y.nextFloat() < 0.35f) listOf(good.random(y).name) else emptyList())
+            val wakings = if (y.nextFloat() < (if (quality <= 2) 0.7f else 0.18f)) 1 + y.nextInt(3) else 0
+            val awake = if (wakings > 0) app.nightnest.domain.Sleep.AWAKE[y.nextInt(if (quality <= 2) 5 else 3)] else 0
+            val mood = if (dream.isEmpty()) "" else {
+                val r = y.nextFloat()
+                when {
+                    quality <= 2 && r < 0.6f -> if (r < 0.25f) "SCARY" else "ANXIOUS"
+                    r < 0.35f -> "CALM"; r < 0.6f -> "JOY"; r < 0.75f -> "STRANGE"; r < 0.85f -> "ANXIOUS"; else -> ""
+                }
+            }
+            val noDream = dream.isEmpty() && y.nextFloat() < 0.05f
+            // a few tags of your own, so the tag cloud has something in it
+            val ownPool = if (Lang.ru) listOf("my:Работа", "my:Бывшие одноклассники", "my:Опоздания", "SEA/Бассейн", "HOME/Старая квартира", "my:Экзамен по вождению")
+                else listOf("my:Work", "my:Old classmates", "my:Running late", "SEA/Pool", "HOME/Old flat", "my:Driving test")
+            val own = if (dream.isEmpty() || y.nextFloat() > 0.3f) emptyList() else listOf(ownPool[(y.nextFloat() * y.nextFloat() * ownPool.size).toInt()])
+            w = Engine.morning(w, Morning(bed, wake, quality, quality, dream, tags + own, ritual, egg, lucid = lucid, latency = latency, factors = factors,
+                wakings = wakings, awake = awake, up = wakings > 0 && y.nextFloat() < 0.3f, noDream = noDream, mood = mood), day, rnd).first
             if (rnd.nextFloat() < 0.12f) w = Engine.nap(w, listOf(20, 30, 45).random(rnd), day).first
             // journeys now and then
             if (rnd.nextFloat() < 0.12f) {

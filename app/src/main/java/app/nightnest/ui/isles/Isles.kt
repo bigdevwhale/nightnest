@@ -4,6 +4,10 @@ import app.nightnest.ui.kit.DreamEditor
 import app.nightnest.ui.kit.DreamBookSheet
 import app.nightnest.store
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -62,21 +67,34 @@ private val PLACES = List(16) { i ->
     x to y
 }
 
+/** What a sheet of dreams is about: an island, a tag of your own (#18) or the nights with no dreams (#10). */
+private data class Pick(val title: String, val pic: String?, val nights: List<Night>)
+
 /** One island for each thing you dream about; the more often, the bigger. Tap one to read those dreams. */
 @Composable
 fun IslesScreen(w: World) {
     val all = w.nights.filter { it.dream.isNotBlank() }
-    val years = all.map { LocalDate.ofEpochDay(it.day).year }.distinct().sortedDescending()
+    val years = (all + w.nights.filter { it.noDream }).map { LocalDate.ofEpochDay(it.day).year }.distinct().sortedDescending()
     var year by remember { mutableStateOf(0) }
-    var tag by remember { mutableStateOf<DreamTag?>(null) }
+    var picked by remember { mutableStateOf<Pick?>(null) }
+    var tab by remember { mutableStateOf(0) }
     var open by remember { mutableStateOf<Night?>(null) }
     var editing by remember { mutableStateOf<Night?>(null) }
     var bookFor by remember { mutableStateOf<String?>(null) }
     val store = androidx.compose.ui.platform.LocalContext.current.store
     val shown = all.filter { year == 0 || LocalDate.ofEpochDay(it.day).year == year }.sortedByDescending { it.day }
     fun tagOf(n: Night) = app.nightnest.domain.Tags.island(n.tags) ?: DreamTag.guess(n.dream).firstOrNull() ?: DreamTag.FLIGHT
-    val counts = shown.groupingBy { tagOf(it) }.eachCount().entries.sortedByDescending { it.value }.take(16)
+    val empty = w.nights.filter { it.noDream && (year == 0 || LocalDate.ofEpochDay(it.day).year == year) }.sortedByDescending { it.day }
+    val counts = shown.groupingBy { tagOf(it) }.eachCount().entries.sortedByDescending { it.value }.take(if (empty.isEmpty()) 16 else 15)
     val most = counts.firstOrNull()?.value ?: 1
+    // how each island's dreams felt: the glow is the feeling that stands out most against all dreams, the strip under the name the mix
+    val moodMix = shown.filter { app.nightnest.domain.DreamMood.of(it.mood) != null }.groupBy { tagOf(it) }
+        .mapValues { (_, l) -> app.nightnest.domain.DreamMood.entries.map { m -> m to l.count { it.mood == m.name } }.filter { it.second > 0 } }
+    val share = shown.filter { it.mood.isNotEmpty() }.let { all -> app.nightnest.domain.DreamMood.entries.associateWith { m -> all.count { it.mood == m.name } / all.size.coerceAtLeast(1).toFloat() } }
+    val moodOf = moodMix.mapValues { (_, mix) -> val n = mix.sumOf { it.second }.toFloat(); mix.maxByOrNull { (m, c) -> c / n - (share[m] ?: 0f) }?.first }
+    // your own tags and the ones inside a broad one, by how often they come (#18)
+    val ownTags = shown.flatMap { n -> n.tags.filter { app.nightnest.domain.Tags.isSub(it) || app.nightnest.domain.Own.isOwn(it) }.distinct() }
+        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
 
     Box(Modifier.fillMaxSize()) {
         Pic("bg_sky", Modifier.fillMaxSize(), scale = ContentScale.Crop)
@@ -85,43 +103,98 @@ fun IslesScreen(w: World) {
                 app.nightnest.ui.kit.BookButton(tr("Сонник", "Dream book")) { bookFor = "" }
             }) { Ui.back() }
             app.nightnest.ui.kit.Tip("isles", app.nightnest.domain.tr("Каждый остров – то, о чём вам снится. Чем чаще, тем он больше. Нажмите, чтобы перечитать сны.", "Each island is something you dream about; the more often, the bigger. Tap to reread those dreams."))
+            if (moodOf.values.any { it != null } && tab == 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                for (m in app.nightnest.domain.DreamMood.entries) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color(m.colour)))
+                    Spacer(Modifier.width(3.dp))
+                    Text(m.title.lowercase(), style = T.tiny.copy(color = C.cream))
+                }
+            }
+            if (ownTags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Chip(tr("Острова", "Islands"), tab == 0) { tab = 0 }
+                Chip(tr("Мои теги", "My tags"), tab == 1) { tab = 1 }
+            }
             if (years.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 item { Chip(tr("Все", "All"), year == 0) { year = 0 } }
                 items(years) { y -> Chip("$y", year == y) { year = y } }
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            if (tab == 1 && ownTags.isNotEmpty()) {
+                // a cloud of your own tags: the more dreams, the bigger the word; a tap reads them
+                val top = ownTags.first().value
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for ((k, n) in ownTags) {
+                        val big = 13 + 11 * sqrt(n / top.toFloat())
+                        Text(app.nightnest.domain.Tags.title(k) + " · $n", style = T.uiM.copy(color = C.cream, fontSize = big.sp),
+                            modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color(0x33101528))
+                                .clickable { picked = Pick(app.nightnest.domain.Tags.title(k), app.nightnest.domain.Tags.category(k)?.let { "isle_${it.index}" }, shown.filter { k in it.tags }) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp))
+                    }
+                }
+            } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 counts.forEachIndexed { i, (t, n) ->
                     val size = (56 + 40 * sqrt(n / most.toFloat())).dp
                     val (fx, fy) = PLACES[i]
                     Column(
                         Modifier.offset(maxWidth * fx - size / 2, maxHeight * fy - size / 2).width(size + 20.dp)
-                            .clickable(remember { MutableInteractionSource() }, null) { tag = t },
+                            .clickable(remember { MutableInteractionSource() }, null) { picked = Pick(t.title, "isle_${t.index}", shown.filter { tagOf(it) == t }) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Pic("isle_${t.index}", Modifier.size(size))
+                        Box(contentAlignment = Alignment.Center) {
+                            moodOf[t]?.let { m ->
+                                androidx.compose.foundation.Canvas(Modifier.size(size * 1.25f)) {
+                                    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(m.colour).copy(alpha = 0.9f), androidx.compose.ui.graphics.Color(m.colour).copy(alpha = 0.35f), androidx.compose.ui.graphics.Color.Transparent)))
+                                }
+                            }
+                            Pic("isle_${t.index}", Modifier.size(size))
+                        }
                         Text("${t.title} · $n", style = T.tiny.copy(color = C.cream), maxLines = 1)
+                        moodMix[t]?.let { mix ->
+                            val all = mix.sumOf { it.second }.toFloat()
+                            Row(Modifier.padding(top = 2.dp).width(size * 0.6f).height(3.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) {
+                                for ((m, c) in mix) Box(Modifier.weight(c / all).fillMaxHeight().background(androidx.compose.ui.graphics.Color(m.colour)))
+                            }
+                        }
+                    }
+                }
+                // the empty island: nights with nothing dreamt (#10)
+                if (empty.isNotEmpty()) {
+                    val size = (56 + 24 * sqrt((empty.size / most.toFloat()).coerceAtMost(1f))).dp
+                    val (fx, fy) = PLACES[counts.size]
+                    Column(
+                        Modifier.offset(maxWidth * fx - size / 2, maxHeight * fy - size / 2).width(size + 20.dp)
+                            .clickable(remember { MutableInteractionSource() }, null) { picked = Pick(tr("Без снов", "No dreams"), "isle_empty", empty) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Pic("isle_empty", Modifier.size(size))
+                        Text(tr("Без снов", "No dreams") + " · ${empty.size}", style = T.tiny.copy(color = C.cream), maxLines = 1)
                     }
                 }
             }
         }
-        if (shown.isEmpty()) Text(
+        if (shown.isEmpty() && empty.isEmpty()) Text(
             tr("Здесь появится остров, когда вы запишете первый сон.", "An island will appear here once you write down your first dream."),
             style = T.italic, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(32.dp),
         )
-        // the dreams of one island
-        Sheet(tag != null && open == null, { tag = null }) {
-            val t = tag ?: return@Sheet
-            val list = shown.filter { tagOf(it) == t }
+        // the dreams of one island or tag; the empty island lists its nights
+        Sheet(picked != null && open == null, { picked = null }) {
+            val pk = picked ?: return@Sheet
+            val list = pk.nights
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Pic("isle_${t.index}", Modifier.size(64.dp))
-                Spacer(Modifier.width(10.dp))
-                Column { Text(t.title, style = T.title); Text(dreamsN(list.size), style = T.small) }
+                pk.pic?.let { Pic(it, Modifier.size(64.dp)); Spacer(Modifier.width(10.dp)) }
+                Column {
+                    Text(pk.title, style = T.title)
+                    Text(if (list.all { it.noDream }) tr("Ночей без снов: ${list.size}", "Nights without dreams: ${list.size}") else dreamsN(list.size), style = T.small)
+                }
             }
             LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
                 items(list, key = { it.day }) { n ->
-                    Column(Modifier.fillMaxWidth().clickable { open = n }.padding(vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().clickable(enabled = n.dream.isNotBlank()) { open = n }.padding(vertical = 8.dp)) {
                         Text(date(n.day), style = T.tiny.copy(color = C.silver))
-                        Text(n.dream, style = T.small.copy(color = C.cream), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (n.dream.isNotBlank()) Text(n.dream, style = T.small.copy(color = C.cream), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        else Text(tr("Ничего не снилось", "Nothing was dreamt"), style = T.small.copy(color = C.cream))
                     }
                 }
             }
@@ -139,7 +212,7 @@ fun IslesScreen(w: World) {
                 app.nightnest.ui.kit.BookButton(tr("Изменить", "Edit"), ic = app.nightnest.ui.kit.Ic.PEN) { editing = n }
             }
             w.creature(n.hatched)?.let { c ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { open = null; tag = null; Ui.creature = c.id }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { open = null; picked = null; Ui.creature = c.id }) {
                     CreaturePic(c, 56.dp, breathe = false)
                     Spacer(Modifier.width(10.dp))
                     Text(tr("В то утро вылупился жилец: ${c.name}", "That morning ${c.name} hatched"), style = T.small)
@@ -148,8 +221,8 @@ fun IslesScreen(w: World) {
             Box(Modifier.navigationBarsPadding())
         }
         editing?.let { n ->
-            DreamEditor(true, n.dream, n.tags, n.lucid, remember { app.nightnest.domain.Tags.known(w) }, { editing = null }) { d, tg, l ->
-                val e = n.copy(dream = d, tags = tg, lucid = l)
+            DreamEditor(true, n.dream, n.tags, n.lucid, n.mood, remember { app.nightnest.domain.Tags.known(w) }, { editing = null }) { d, tg, l, md ->
+                val e = n.copy(dream = d, tags = tg, lucid = l, mood = md)
                 store.editNight(e)
                 open = if (d.isBlank()) null else e
             }
