@@ -107,9 +107,9 @@ data class Egg(val id: Long, val kind: String, val got: Long, val parents: List<
 @Serializable
 data class Got(val day: Long, val by: Long, val place: String)
 
-/** A postcard sent from a far place. */
+/** A postcard sent from a far place; [finds] – all the journey brought home (#20; older cards have none written). */
 @Serializable
-data class Card(val place: String, val day: Long, val by: Long)
+data class Card(val place: String, val day: Long, val by: Long, val finds: List<Find> = emptyList())
 
 /** Something brought home: decor (index), an egg (kind) or a postcard (place). */
 @Serializable
@@ -125,7 +125,11 @@ data class Evening(
     val day: Long, val egg: Long = 0, val ritual: List<String> = emptyList(), val bed: Long = 0,
     /** Woken in the night and noted right then (#16): since when awake now (0 – asleep), how often, minutes awake, a dream jotted down. */
     val awakeAt: Long = 0, val wakings: Int = 0, val awake: Int = 0, val dream: String = "",
-)
+    /** Dreams jotted down at night, one per waking (#21); [dream] is the single one older saves kept. */
+    val dreams: List<String> = emptyList(),
+) {
+    val jotted get() = (listOf(dream) + dreams).filter { it.isNotBlank() }
+}
 
 /** This week's guest from far away; it stays after enough steady nights. */
 @Serializable

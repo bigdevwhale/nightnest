@@ -6,6 +6,24 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.7.0] - 2026-12-18
+
+### Added
+- **Dreams in the night (#21).** The night page has the microphone too; each waking writes a dream of its own, the ones already jotted shown above it. After «Save the dream and sleep» a note says it is safe, and a small light under «Good morning» counts the dreams saved tonight. In the morning every night dream has its own field, plus one for another; a dream remembered after the morning is written goes under it («Another dream came back? Add it», «+ another dream» in the editor).
+- **Dreams as a list and a file (#22).** «As a list» on the dream islands: every dream by date, newest first, with its topics and mood; «To a file» saves them all as text, oldest first.
+- **Journey log (#20).** On the map: who is on the road now, where and when back, and every journey home with what it brought. New postcards keep their finds; older ones are matched by day, traveller and place.
+- **Age at a glance (#19).** In «Mine» each resident is marked little / youngster / grown, with a growth bar, a road sign for those free to travel and a «Grown» filter; the map names who grows up soon when no one can go.
+
+### Fixed
+- **Paragraphs (#22).** Enter in a dream (and other multi-line fields) starts a new line instead of closing the keyboard.
+
+<!-- tg
+Ночью можно надиктовать сон и записать несколько снов за ночь, а огонёк показывает, что они сохранены
+Сны можно смотреть списком по датам, сохранять в файл и писать абзацами
+На карте появился дневник странствий: кто где и что принёс
+В книге видно, кто малыш, кто подросток, а кого уже можно отправить в путь
+-->
+
 ## [1.6.0] - 2026-12-11
 
 ### Added

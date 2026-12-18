@@ -110,15 +110,19 @@ fun IslesScreen(w: World) {
                     Text(m.title.lowercase(), style = T.tiny.copy(color = C.cream))
                 }
             }
-            if (ownTags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+            if (shown.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Chip(tr("Острова", "Islands"), tab == 0) { tab = 0 }
-                Chip(tr("Мои теги", "My tags"), tab == 1) { tab = 1 }
+                if (ownTags.isNotEmpty()) Chip(tr("Мои теги", "My tags"), tab == 1) { tab = 1 }
+                // all the dreams in a row, newest first, and saved to a file (#22)
+                Chip(tr("Списком", "As a list"), tab == 2) { tab = 2 }
             }
             if (years.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 item { Chip(tr("Все", "All"), year == 0) { year = 0 } }
                 items(years) { y -> Chip("$y", year == y) { year = y } }
             }
-            if (tab == 1 && ownTags.isNotEmpty()) {
+            if (tab == 2 && shown.isNotEmpty()) {
+                DreamList(shown, Modifier.weight(1f)) { open = it }
+            } else if (tab == 1 && ownTags.isNotEmpty()) {
                 // a cloud of your own tags: the more dreams, the bigger the word; a tap reads them
                 val top = ownTags.first().value
                 androidx.compose.foundation.layout.FlowRow(
@@ -228,5 +232,50 @@ fun IslesScreen(w: World) {
             }
         }
         DreamBookSheet(bookFor != null, bookFor ?: "") { bookFor = null }
+    }
+}
+
+/** Every dream in a row, newest first (#22): the whole text, and a file with all of them, oldest first. */
+@Composable
+private fun DreamList(dreams: List<Night>, modifier: Modifier, onOpen: (Night) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(dreamsText(dreams).toByteArray()) } }.isSuccess
+        Ui.toast = if (ok) tr("Сны сохранены в файл", "Dreams saved to a file") else tr("Не получилось сохранить файл", "Couldn't save the file")
+    }
+    Column(modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("По датам, новые сверху", "By date, newest first"), style = T.small.copy(color = C.cream2), modifier = Modifier.weight(1f))
+            app.nightnest.ui.kit.BookButton(tr("В файл", "To a file"), ic = app.nightnest.ui.kit.Ic.PEN) { save.launch("nightnest-dreams-${LocalDate.now()}.txt") }
+        }
+        LazyColumn(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(dreams, key = { it.day }) { n ->
+                Column(
+                    Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color(0xB01A1640))
+                        .clickable { onOpen(n) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(app.nightnest.domain.weekday(n.day) + ", " + date(n.day), style = T.tiny.copy(color = C.silver), modifier = Modifier.weight(1f))
+                        app.nightnest.domain.DreamMood.of(n.mood)?.let { m -> Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color(m.colour))) }
+                    }
+                    Text(n.dream, style = T.small.copy(color = C.cream), maxLines = 8, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                    if (n.tags.isNotEmpty()) Text(n.tags.joinToString(" · ") { app.nightnest.domain.Tags.title(it) }, style = T.tiny.copy(color = C.faint), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            item { Spacer(Modifier.height(20.dp)) }
+        }
+    }
+}
+
+/** The dreams as plain text, oldest first: the date, the dream in its own paragraphs, what it was about. */
+fun dreamsText(dreams: List<Night>): String = buildString {
+    append(tr("Сны · Ночное гнездо", "Dreams · Nightnest")).append("\n\n")
+    for (n in dreams.sortedBy { it.day }) {
+        append(app.nightnest.domain.weekday(n.day)).append(", ").append(date(n.day, -1)).append("\n")
+        append(n.dream.trim()).append("\n")
+        val about = n.tags.map { app.nightnest.domain.Tags.title(it) } + listOfNotNull(app.nightnest.domain.DreamMood.of(n.mood)?.title?.lowercase(), if (n.lucid) tr("осознанный", "lucid") else null)
+        if (about.isNotEmpty()) append("– ").append(about.joinToString(", ")).append("\n")
+        append("\n")
     }
 }

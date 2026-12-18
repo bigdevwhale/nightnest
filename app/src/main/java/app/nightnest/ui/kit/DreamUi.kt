@@ -127,6 +127,9 @@ fun BoxScope.DreamEditor(open: Boolean, dream: String, tags: List<String>, lucid
         Text(tr("Сон", "The dream"), style = T.title)
         Spacer(Modifier.height(8.dp))
         Field(text, { text = it }, tr("Расскажите сон своими словами…", "Tell the dream in your own words…"), Modifier.fillMaxWidth().height(170.dp), single = false, lines = 7)
+        // several dreams in one night: each from a new paragraph (#21)
+        if (text.isNotBlank() && !text.endsWith("\n\n")) Text(tr("+ ещё один сон", "+ another dream"), style = T.small.copy(color = C.lamp),
+            modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).clickable { text = text.trimEnd() + "\n\n" }.padding(horizontal = 6.dp, vertical = 4.dp))
         TagPicker(chosen, known) { chosen = it }
         MoodChips(feel) { feel = it }
         Chip(tr("Осознанный сон", "A lucid dream"), clear) { clear = !clear }

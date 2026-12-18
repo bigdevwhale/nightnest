@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.nightnest.data.Store
 import app.nightnest.domain.Bestiary
 import app.nightnest.domain.Engine
+import app.nightnest.domain.Journeys
 import app.nightnest.domain.Place
 import app.nightnest.domain.Places
 import app.nightnest.domain.World
@@ -64,6 +65,7 @@ import app.nightnest.ui.kit.velvet
 @Composable
 fun MapScreen(store: Store, w: World) {
     var open by remember { mutableStateOf<Place?>(null) }
+    var journal by remember { mutableStateOf(false) }
     val total = w.nights.size
     val away = w.creatures.filter { it.trip != null }
     Box(Modifier.fillMaxSize()) {
@@ -94,6 +96,8 @@ fun MapScreen(store: Store, w: World) {
             TopBar(tr("Карта странствий", "Map of journeys"), tr("В пути: ${away.size} из ${Engine.MAX_TRIPS} · открыток ${w.cards.size}", "Away: ${away.size} of ${Engine.MAX_TRIPS} · postcards ${w.cards.size}")) { Ui.sending = null; Ui.back() }
             app.nightnest.ui.kit.Tip("map", app.nightnest.domain.tr("Взрослых жильцов можно отправить в странствие – они приносят открытки, вещи и яйца. Новые места открываются, пока копятся ночи.", "Grown residents can go on journeys and bring back postcards, things and eggs. New places open as the nights add up."))
             Spacer(Modifier.weight(1f))
+            // who is where now and what earlier journeys brought (#20)
+            if (Ui.sending == null) app.nightnest.ui.kit.BookButton(tr("Дневник странствий", "Journey log"), Modifier.align(Alignment.CenterHorizontally), ic = Ic.TRAVEL) { journal = true }
             Ui.sending?.let { id ->
                 w.creature(id)?.let { c ->
                     Text(tr("Куда отправится ${c.name}? Выберите место на карте.", "Where will ${c.name} go? Pick a place on the map."), style = T.small.copy(color = C.cream),
@@ -102,8 +106,57 @@ fun MapScreen(store: Store, w: World) {
             }
         }
         PlaceSheet(w, store, open) { open = null }
+        JournalSheet(w, journal) { journal = false }
     }
 }
+
+/** The journey log (#20): who is on the road and where, then every journey back home, newest first, with what it brought. */
+@Composable
+private fun BoxScope.JournalSheet(w: World, open: Boolean, onClose: () -> Unit) {
+    val today = java.time.LocalDate.now().toEpochDay()
+    Sheet(open, onClose, scroll = true) {
+        if (!open) return@Sheet
+        Text(tr("Дневник странствий", "Journey log"), style = T.title)
+        val away = w.creatures.filter { it.trip != null }.sortedBy { it.trip!!.back }
+        app.nightnest.ui.kit.Section(tr("Сейчас в пути", "On the road now"))
+        if (away.isEmpty()) Text(tr("Все дома.", "Everyone is home."), style = T.italic)
+        for (c in away) {
+            val t = c.trip!!
+            val left = (t.back - today).toInt()
+            JournalRow(c, Places.of(t.place).name,
+                if (left <= 0) tr("возвращается сегодня", "back today") else tr("вернётся через ", "back in ") + days(left),
+                tr("в пути с ", "on the road since ") + app.nightnest.domain.date(t.left, today))
+        }
+        app.nightnest.ui.kit.Section(tr("Вернулись", "Came back"))
+        val back = w.cards.sortedByDescending { it.day }
+        if (back.isEmpty()) Text(tr("Пока никто не возвращался.", "No one has come back yet."), style = T.italic)
+        for (card in back) {
+            val c = w.creature(card.by)
+            val brought = Journeys.finds(w, card).mapNotNull { Journeys.title(it) }
+            JournalRow(c, Places.of(card.place).name, app.nightnest.domain.date(card.day, today),
+                tr("Принесено: ", "Brought: ") + (listOf(tr("открытку", "a postcard")) + brought).joinToString(", "), placeIndex = Places.of(card.place).index)
+        }
+        Box(Modifier.navigationBarsPadding())
+    }
+}
+
+@Composable
+private fun JournalRow(c: app.nightnest.domain.Creature?, place: String, `when`: String, more: String, placeIndex: Int? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
+        .background(Color(0x55101528)).clickable(enabled = c != null) { c?.let { Ui.creature = it.id } }.padding(8.dp)) {
+        Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+            if (placeIndex != null) Pic("postcard_$placeIndex", Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)), scale = ContentScale.Crop, alpha = 0.55f)
+            if (c != null) { if (c.trip != null) CreaturePic(c, 48.dp, pose = Pose.TRAVEL, breathe = false) else CreaturePic(c, 48.dp, breathe = false) }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text((c?.name ?: tr("Кто-то", "Someone")) + " · " + place, style = T.uiM, maxLines = 1)
+            Text(`when`, style = T.tiny.copy(color = C.silver))
+            Text(more, style = T.tiny.copy(color = C.cream2))
+        }
+    }
+}
+
 
 @Composable
 private fun BoxScope.PlaceSheet(w: World, store: Store, p: Place?, onClose: () -> Unit) {
@@ -147,6 +200,9 @@ private fun BoxScope.PlaceSheet(w: World, store: Store, p: Place?, onClose: () -
             Text(tr("Сразу в пути могут быть только трое.", "Only three can travel at once."), style = T.italic)
         } else if (ready.isEmpty()) {
             Text(tr("Отправить пока некого: в странствия ходят только взрослые.", "No one to send yet: only grown ones travel."), style = T.italic)
+            // who is nearest to grown (#19)
+            val soon = w.creatures.filter { it.free && it.stage == 1 && it.sp.family != app.nightnest.domain.Family.GREAT }.sortedByDescending { it.growth }.take(3)
+            if (soon.isNotEmpty()) Text(tr("Скоро подрастут: ", "Growing up soon: ") + soon.joinToString(", ") { it.name }, style = T.small, modifier = Modifier.padding(top = 4.dp))
         } else {
             Text(tr("Кого отправить?", "Who goes?"), style = T.small)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {

@@ -245,7 +245,9 @@ fun Field(
             // a written page takes the whole frame, so a tap anywhere in it starts writing
             Modifier.fillMaxWidth().then(if (single) Modifier else Modifier.fillMaxHeight()).then(if (focus != null) Modifier.focusRequester(focus) else Modifier), textStyle = style, singleLine = single, maxLines = if (single) 1 else lines,
             cursorBrush = SolidColor(C.moonlight),
-            keyboardOptions = KeyboardOptions(imeAction = done), keyboardActions = KeyboardActions(onAny = { onDone() }),
+            // a multi-line field keeps the Enter key for new paragraphs (#22)
+            keyboardOptions = if (single) KeyboardOptions(imeAction = done) else KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences),
+            keyboardActions = if (single) KeyboardActions(onAny = { onDone() }) else KeyboardActions(),
         )
     }
 }

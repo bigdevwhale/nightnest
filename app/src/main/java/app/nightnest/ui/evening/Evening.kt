@@ -224,16 +224,41 @@ fun BoxScope.NightWake(store: Store, w: World, open: Boolean, onClose: () -> Uni
     // woken in the night: jot the dream down while it's fresh; the time awake counts by itself (#16)
     val ev = w.evening
     if (ev != null) {
-        var jot by remember(open) { mutableStateOf(ev.dream) }
-        fun back() { store.nightBack(jot); onClose() }
-        Sheet(open, { back() }) {
+        // each waking writes a dream of its own; the ones already jotted stay as they are (#21)
+        var jot by remember(open) { mutableStateOf("") }
+        val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+            val said = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!said.isNullOrBlank()) jot = (jot.trimEnd() + " " + said).trim()
+        }
+        fun back() {
+            val saved = jot.isNotBlank()
+            store.nightBack(jot); onClose()
+            if (saved) Ui.toast = tr("Сон записан. Утром он будет на месте.", "The dream is saved. It will be waiting in the morning.")
+        }
+        Sheet(open, { back() }, scroll = true) {
             Text(tr("Не спится?", "Awake?"), style = T.title)
-            Text(tr("Время, пока вы не спите, посчитается само. Если что-то снилось – запишите, пока не забылось, утром сон будет уже на месте.",
-                "The time you lie awake counts by itself. If you were dreaming, jot it down before it fades: it will be waiting in the morning."), style = T.small, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-            app.nightnest.ui.kit.Field(jot, { jot = it }, tr("Что снилось…", "What you dreamt…"), Modifier.fillMaxWidth().height(150.dp), single = false, lines = 6)
+            Text(tr("Время, пока вы не спите, посчитается само. Если что-то снилось – запишите или надиктуйте, пока не забылось, утром сон будет уже на месте.",
+                "The time you lie awake counts by itself. If you were dreaming, write or say it before it fades: it will be waiting in the morning."), style = T.small, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+            for ((i, d) in ev.jotted.withIndex()) Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 6.dp)) {
+                app.nightnest.ui.kit.Icon(app.nightnest.ui.kit.Ic.CHECK, C.lamp, 16.dp, Modifier.padding(top = 2.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Сон ${i + 1} записан: ", "Dream ${i + 1} saved: ") + d, style = T.small.copy(color = C.cream2), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            app.nightnest.ui.kit.Field(jot, { jot = it }, if (ev.jotted.isEmpty()) tr("Что снилось…", "What you dreamt…") else tr("Ещё один сон…", "Another dream…"),
+                Modifier.fillMaxWidth().height(150.dp), single = false, lines = 6)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                app.nightnest.ui.kit.Round(app.nightnest.ui.kit.Ic.MIC, size = 44.dp) {
+                    val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, tr("Что снилось?", "What did you dream?"))
+                    runCatching { voice.launch(i) }.onFailure { Ui.toast = tr("На телефоне нет распознавания речи", "No speech recognition on this phone") }
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(tr("Можно надиктовать", "You can dictate it"), style = T.small, modifier = Modifier.weight(1f))
+            }
             if (ev.wakings > 0) Text(tr("Этой ночью уже просыпались: ${ev.wakings}", "Woken already tonight: ${ev.wakings}"), style = T.tiny, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(12.dp))
-            Btn(tr("Снова спать", "Back to sleep"), Modifier.fillMaxWidth()) { back() }
+            Btn(if (jot.isBlank()) tr("Снова спать", "Back to sleep") else tr("Сохранить сон и спать", "Save the dream and sleep"), Modifier.fillMaxWidth()) { back() }
         }
     }
 }

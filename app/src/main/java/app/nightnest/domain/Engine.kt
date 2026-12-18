@@ -381,7 +381,6 @@ object Engine {
         for (c in back) {
             val p = Places.of(c.trip!!.place)
             val finds = mutableListOf(Find("card", p.key))
-            cards = cards + Card(p.key, today, c.id)
             repeat(1 + (if (Gift.FIND in gifts) 1 else 0)) {
                 val r = rnd.nextFloat()
                 val missing = Decor.all.map { it.index }.filter { it !in decor }
@@ -393,6 +392,7 @@ object Engine {
                     else -> { eggs = eggs + Egg(next++, "wander", today, from = p.key, by = c.id); finds += Find("egg", "wander") }
                 }
             }
+            cards = cards + Card(p.key, today, c.id, finds.toList())
             returns += Return(c.id, p.key, finds, today)
         }
         val ids = back.map { it.id }.toSet()

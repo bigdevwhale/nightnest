@@ -126,7 +126,7 @@ class Store(private val ctx: Context, private val scope: CoroutineScope) {
     fun nightBack(dream: String) = update { w ->
         val e = w.evening ?: return@update w
         val mins = if (e.awakeAt > 0) ((System.currentTimeMillis() - e.awakeAt) / 60_000L).toInt().coerceIn(1, 180) else 0
-        w.copy(evening = e.copy(awakeAt = 0, wakings = e.wakings + (if (e.awakeAt > 0) 1 else 0), awake = e.awake + mins, dream = dream.trim()))
+        w.copy(evening = e.copy(awakeAt = 0, wakings = e.wakings + (if (e.awakeAt > 0) 1 else 0), awake = e.awake + mins, dream = "", dreams = e.jotted + listOfNotNull(dream.trim().takeIf { it.isNotEmpty() })))
     }
 
     fun removeOwnFactor(key: String) = settings { s -> s.copy(ownFactors = s.ownFactors - key, goodFactors = s.goodFactors - key) }

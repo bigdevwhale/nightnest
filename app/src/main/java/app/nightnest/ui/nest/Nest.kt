@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -114,7 +115,8 @@ fun NestScreen(store: Store, w: World) {
     val years = Engine.years(w, today)
     // this morning is written but without a dream: it can still be added once it comes back (#15)
     val todayNight = w.night(today)
-    val dreamLater = todayNight != null && todayNight.dream.isBlank() && !sleeping
+    // and once written, another dream remembered later goes under it (#21)
+    val dreamLater = todayNight != null && !sleeping
     var dreamOpen by remember { mutableStateOf(false) }
     var nightOpen by remember { mutableStateOf(false) }
 
@@ -172,15 +174,32 @@ fun NestScreen(store: Store, w: World) {
             Btn(main, Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                 Ui.go(if (morningFirst) Screen.Morning else Screen.Evening)
             }
-            if (dreamLater && !open) Link(tr("Вспомнился сон? Записать", "Remembered the dream? Write it down"), Modifier.align(Alignment.CenterHorizontally)) { dreamOpen = true }
+            if (dreamLater && !open) Link(
+                if (todayNight!!.dream.isBlank()) tr("Вспомнился сон? Записать", "Remembered the dream? Write it down") else tr("Вспомнился ещё сон? Дописать", "Another dream came back? Add it"),
+                Modifier.align(Alignment.CenterHorizontally),
+            ) { dreamOpen = true }
             else if (open) {
                 val other = if (morningFirst) tr("Ещё не ложились? Укладываться", "Not in bed yet? Time for bed")
                     else tr("Уже проснулись? Доброе утро", "Already up? Good morning")
                 Link(other, Modifier.align(Alignment.CenterHorizontally)) {
                     Ui.go(if (morningFirst) Screen.Evening else Screen.Morning)
                 }
-            } else if (sleeping) Link(tr("Проснулись ночью? Записать", "Woke in the night? Note it"), Modifier.align(Alignment.CenterHorizontally)) {
-                store.nightWake(); nightOpen = true
+            } else if (sleeping) {
+                // the dreams jotted tonight are safe: a little light says so (#21)
+                val jotted = ev!!.jotted.size
+                if (jotted > 0) Row(
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                        .background(Color(0x991A1640)).padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(C.lamp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (jotted == 1) tr("Сон записан, утром он будет на месте", "Dream saved, waiting for the morning")
+                        else tr("Записано снов за ночь: $jotted", "Dreams saved tonight: $jotted"), style = T.tiny.copy(color = C.cream))
+                }
+                Link(tr("Проснулись ночью? Записать", "Woke in the night? Note it"), Modifier.align(Alignment.CenterHorizontally)) {
+                    store.nightWake(); nightOpen = true
+                }
             } else Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Tool(Ic.BOOK, tr("Книга", "Book")) { Ui.go(Screen.Book) }
@@ -191,7 +210,7 @@ fun NestScreen(store: Store, w: World) {
             }
         }
         NightWake(store, w, nightOpen) { nightOpen = false }
-        if (todayNight != null) DreamEditor(dreamOpen, todayNight.dream, todayNight.tags, todayNight.lucid, todayNight.mood,
+        if (todayNight != null) DreamEditor(dreamOpen, todayNight.dream.let { if (it.isBlank()) it else it + "\n\n" }, todayNight.tags, todayNight.lucid, todayNight.mood,
             remember { app.nightnest.domain.Tags.known(w) }, { dreamOpen = false }) { d, tg, l, md ->
             store.editNight(todayNight.copy(dream = d, tags = tg, lucid = l, mood = md, noDream = todayNight.noDream && d.isBlank()))
         }

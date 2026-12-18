@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -145,12 +147,14 @@ private fun Mine(w: World) {
             "nest" -> it.home && it.free
             "away" -> it.trip != null
             "sky" -> !it.here
+            "grown" -> it.here && it.stage == 2
             else -> it.here
         }
     }.sortedByDescending { it.id }
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-            for ((k, n) in listOf("all" to tr("Все", "All"), "nest" to tr("В гнезде", "In the nest"), "away" to tr("В пути", "Away"), "sky" to tr("Звёзды", "Stars"))) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+            // «Взрослые» – the ones who may go on a journey (#19)
+            items(listOf("all" to tr("Все", "All"), "grown" to tr("Взрослые", "Grown"), "nest" to tr("В гнезде", "In the nest"), "away" to tr("В пути", "Away"), "sky" to tr("Звёзды", "Stars"))) { (k, n) ->
                 Chip(n, filter == k, onPaper = true) { filter = k }
             }
         }
@@ -160,6 +164,8 @@ private fun Mine(w: World) {
                 Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { Ui.creature = c.id }.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     CreaturePic(c, 70.dp, breathe = false, today = today)
                     Text(c.name, style = T.tiny.ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // the age at a glance, and who is free to travel (#19)
+                    AgeTag(c)
                 }
             }
         }
@@ -550,5 +556,22 @@ fun BoxScope.KinSheet(w: World, store: Store) {
         }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.size(1.dp))
+    }
+}
+
+/** Under a resident: little one / youngster / grown with how far it has to grow, a small road when it can travel (#19). */
+@Composable
+private fun AgeTag(c: Creature) {
+    val ready = c.free && c.stage == 2 && c.sp.family != Family.GREAT
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (c.here && c.stage < 2) Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(C.paperEdge)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(progress(c).coerceIn(0.05f, 1f)).background(C.ink2))
+        }
+        if (c.here && c.stage < 2) Spacer(Modifier.width(3.dp))
+        if (ready) { app.nightnest.ui.kit.Icon(Ic.TRAVEL, C.ink2, 11.dp); Spacer(Modifier.width(2.dp)) }
+        Text(
+            when { !c.here -> tr("звезда", "a star"); c.trip != null -> tr("в пути", "away"); c.stage == 0 -> tr("малыш", "little"); c.stage == 1 -> tr("подросток", "youngster"); else -> tr("взрослый", "grown") },
+            style = T.tiny.ink(C.inkFaint).copy(fontSize = 10.sp), maxLines = 1,
+        )
     }
 }
