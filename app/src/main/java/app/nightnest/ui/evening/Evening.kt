@@ -101,6 +101,7 @@ fun EveningScreen(store: Store, w: World) {
             }
             Text(
                 if (chosen == 0L) tr("Кто вылупится – решит сама ночь.", "The night itself decides who hatches.")
+                else if (w.eggs.firstOrNull { it.id == chosen }?.kind == "kin") tr("Утром вылупится малыш этой пары.", "In the morning this pair's little one hatches.")
                 else tr("Семья уже известна, а вид решит ночь.", "The family is known; the night decides the rest."),
                 style = T.tiny, modifier = Modifier.padding(top = 6.dp),
             )

@@ -416,6 +416,14 @@ object Engine {
         return w.copy(creatures = w.creatures.map { if (it.id == id) it.copy(trip = Trip(place.key, today, today + days)) else it })
     }
 
+    /** The kin eggs of [id] still waiting to hatch (#23). */
+    fun kinEggs(w: World, id: Long): List<Egg> = w.eggs.filter { it.kind == "kin" && id in it.parents }
+
+    fun children(w: World, id: Long): List<Creature> = w.creatures.filter { id in it.parents }
+
+    /** The other residents a [Gift.GROW] of [c] helps to grow (#24). */
+    fun raisedBy(w: World, c: Creature): List<Creature> = residents(w).filter { it.id != c.id && it.sp.family == c.sp.family }
+
     fun kinRest(w: World) = if (Gift.KIN in gifts(w)) 21 else 28
 
     fun canKin(w: World, c: Creature, today: Long) = c.free && c.stage == 2 && c.sp.family != Family.GREAT && today - c.kinAt >= kinRest(w)

@@ -134,18 +134,18 @@ private fun BoxScope.JournalSheet(w: World, open: Boolean, onClose: () -> Unit) 
             val c = w.creature(card.by)
             val brought = Journeys.finds(w, card).mapNotNull { Journeys.title(it) }
             JournalRow(c, Places.of(card.place).name, app.nightnest.domain.date(card.day, today),
-                tr("Принесено: ", "Brought: ") + (listOf(tr("открытку", "a postcard")) + brought).joinToString(", "), placeIndex = Places.of(card.place).index)
+                tr("Принесено: ", "Brought: ") + (listOf(tr("открытку", "a postcard")) + brought).joinToString(", "), picture = app.nightnest.domain.Postcards.picture(w, card))
         }
         Box(Modifier.navigationBarsPadding())
     }
 }
 
 @Composable
-private fun JournalRow(c: app.nightnest.domain.Creature?, place: String, `when`: String, more: String, placeIndex: Int? = null) {
+private fun JournalRow(c: app.nightnest.domain.Creature?, place: String, `when`: String, more: String, picture: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
         .background(Color(0x55101528)).clickable(enabled = c != null) { c?.let { Ui.creature = it.id } }.padding(8.dp)) {
         Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-            if (placeIndex != null) Pic("postcard_$placeIndex", Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)), scale = ContentScale.Crop, alpha = 0.55f)
+            if (picture != null) Pic(picture, Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)), scale = ContentScale.Crop, alpha = 0.55f)
             if (c != null) { if (c.trip != null) CreaturePic(c, 48.dp, pose = Pose.TRAVEL, breathe = false) else CreaturePic(c, 48.dp, breathe = false) }
         }
         Spacer(Modifier.width(10.dp))
@@ -166,7 +166,7 @@ private fun BoxScope.PlaceSheet(w: World, store: Store, p: Place?, onClose: () -
         val unlocked = total >= p.opens
         val cards = w.cards.count { it.place == p.key }
         Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, C.edge, RoundedCornerShape(14.dp))) {
-            Pic("postcard_${p.index}", Modifier.fillMaxSize(), scale = ContentScale.Crop, alpha = if (cards > 0) 1f else 0.35f)
+            Pic(app.nightnest.domain.Postcards.latest(w, p.key)?.let { app.nightnest.domain.Postcards.picture(w, it) } ?: "postcard_${p.index}", Modifier.fillMaxSize(), scale = ContentScale.Crop, alpha = if (cards > 0) 1f else 0.35f)
             if (cards == 0) Text(tr("Открытки отсюда пока нет", "No postcard from here yet"), style = T.small.copy(color = C.cream), modifier = Modifier.align(Alignment.Center))
         }
         Spacer(Modifier.height(10.dp))

@@ -84,8 +84,10 @@ import java.time.LocalTime
 /** Where the nest is on each season's picture: the centre of its hollow and where feet rest (fractions of the picture). */
 object Spots {
     val nest = mapOf("spring" to (.45f to .47f), "summer" to (.47f to .44f), "autumn" to (.45f to .42f), "winter" to (.46f to .435f))
-    /** Three sit in the nest side by side, an eighth of the picture apart; the rest of the residents sleep in the hollow of the tree. */
-    val seats = listOf(0f, -1f, 1f)
+    /** Up to three sit in the nest side by side, [APART] of the bowl's half width from each other; the rest of the residents sleep in the hollow of the tree. */
+    val seats = mapOf(1 to listOf(0f), 2 to listOf(-.6f, .6f), 3 to listOf(0f, -1f, 1f))
+    /** The fewer sit in sight, the bigger they are (#26): a grown one's size as a part of the picture's width. */
+    val sitter = mapOf(1 to .24f, 2 to .20f, 3 to .16f)
     /** The bowl's inner front edge on each picture: centre x, half width, y at its ends and in the middle (#13). */
     val bowl = mapOf(
         "spring" to listOf(.455f, .19f, .465f, .515f),
@@ -95,6 +97,7 @@ object Spots {
     )
     /** How deep the sitters sink behind the front edge, as a part of the picture's height. */
     const val SINK = .016f
+    const val APART = .64f
     val moon = .80f to .165f
 }
 
@@ -124,23 +127,7 @@ fun NestScreen(store: Store, w: World) {
         Scene("nest_$season") {
             Centre(Spots.moon.first, Spots.moon.second, 84.dp) { MoonPhase(Moon.phase(today), Modifier.size(84.dp)) }
             val (nx, ny) = Spots.nest.getValue(season)
-            // the middle seat first, then left and right; the favourite takes the middle
-            // sizes follow the nest on the picture, so three always fit side by side; the favourite sits in the middle, drawn last
-            val full = w(.12f)
-            val (bx, brx, bside, bbottom) = Spots.bowl.getValue(season)
-            for (i in sitting.indices.reversed()) {
-                val c = sitting[i]
-                val size = full * stageScale(c.stage)
-                val pose = if (sleeping || dayTime && i > 0) Pose.ASLEEP else Pose.of(c)
-                // feet a little below the bowl's front edge, so the rim hides them and they sit in, not on, the nest
-                val fx = bx + Spots.seats[i] * .125f
-                At(fx, rim(fx, bx, brx, bside, bbottom) + Spots.SINK, size) {
-                    Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { Ui.creature = c.id }) {
-                        CreaturePic(c, size, pose = pose, today = today)
-                    }
-                }
-            }
-            Front("nest_$season", bx, brx, bside + .004f, bbottom + .004f)
+            Sitters(season, sitting, today, asleep = { sleeping || dayTime && it > 0 }) { c -> Ui.look(c.id, (sitting + Engine.residents(w)).map { it.id }.distinct()) }
             // tonight's egg rests in front, on the rim
             val eggKind = ev?.egg?.let { id -> w.eggs.firstOrNull { it.id == id }?.kind } ?: if (ev != null) "plain" else null
             if (eggKind != null) At(nx, ny + .025f, 40.dp) { EggPic(eggKind, 40.dp) }
@@ -217,7 +204,30 @@ fun NestScreen(store: Store, w: World) {
     }
 }
 
-fun stageScale(stage: Int) = when (stage) { 0 -> 0.62f; 1 -> 0.82f; else -> 1f }
+/** Those in sight, sitting in the bowl of the nest behind its front edge; [asleep] by seat, 0 being the middle one. */
+@Composable
+fun SceneScope.Sitters(season: String, sitting: List<app.nightnest.domain.Creature>, today: Long, asleep: (Int) -> Boolean, onTap: (app.nightnest.domain.Creature) -> Unit) {
+    // the middle seat first, then left and right; the favourite takes the middle
+    // sizes follow the nest on the picture, so three always fit side by side; the favourite sits in the middle, drawn last
+    val full = w(Spots.sitter[sitting.size] ?: .165f)
+    val (bx, brx, bside, bbottom) = Spots.bowl.getValue(season)
+    for (i in sitting.indices.reversed()) {
+        val c = sitting[i]
+        val size = full * stageScale(c.stage)
+        val pose = if (asleep(i)) Pose.ASLEEP else Pose.of(c)
+        // feet a little below the bowl's front edge, so the rim hides them and they sit in, not on, the nest
+        val fx = bx + Spots.seats.getValue(sitting.size)[i] * brx * Spots.APART
+        At(fx, rim(fx, bx, brx, bside, bbottom) + Spots.SINK, size) {
+            Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { onTap(c) }) {
+                CreaturePic(c, size, pose = pose, today = today)
+            }
+        }
+    }
+    Front("nest_$season", bx, brx, bside + .004f, bbottom + .004f)
+}
+
+/** Little ones are smaller, but not so small that they get lost in the nest (#26). */
+fun stageScale(stage: Int) = when (stage) { 0 -> 0.78f; 1 -> 0.9f; else -> 1f }
 
 /** Lines over the nest: who came back, who's visiting, the fog. At most two, so the scene stays clear. */
 @Composable
@@ -339,7 +349,9 @@ fun BoxScope.ReturnSheet(w: World, store: Store) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Pic("postcard_${p.index}", Modifier.fillMaxWidth().height(170.dp).velvet(12.dp), scale = androidx.compose.ui.layout.ContentScale.Crop)
+        val card = w.cards.lastOrNull { it.place == r.place && it.by == r.creature && it.day == r.day }
+        if (card != null) app.nightnest.ui.book.PostcardView(w, card)
+        else Pic("postcard_${p.index}", Modifier.fillMaxWidth().height(170.dp).velvet(12.dp), scale = androidx.compose.ui.layout.ContentScale.Crop)
         Spacer(Modifier.height(10.dp))
         Text(tr("Что принесено:", "Brought home:"), style = T.small)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {

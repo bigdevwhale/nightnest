@@ -175,6 +175,47 @@ POSTCARDS = [
 ]
 
 
+# two more views of every place (#27), in the order of POSTCARDS: postcard_<place>_1 and postcard_<place>_2
+POSTCARDS_1 = [
+    "a misty marsh at early dawn: a narrow old plank walkway leading away through the reeds, pale fog over still water",
+    "a slow river at dusk seen from its bank: a small empty wooden rowing boat moored among water lilies, low hills behind",
+    "a clearing in a deep old forest at night: a fallen mossy log with small pale mushrooms, a shaft of moonlight on ferns",
+    "an old stone well at the edge of a lavender field in the evening, a low dry-stone wall, one round tree",
+    "a tea house porch on a hill at night with one lit paper lantern, tea terraces below in the mist",
+    "a lighthouse seen from far away across a shingle beach at dusk, an upturned old boat in the foreground",
+    "a tiny wooden hut with one warm window in a snowy tundra at night, soft green northern lights low above it",
+    "a small oasis among sand dunes at night: three palms by a still pool that reflects the moon",
+    "a narrow stone path winding up to a mountain pass above the clouds in blue evening light, a small cairn beside it",
+    "a calm night sea seen from a pebble beach, one whale's tail raised from the water far away, stars above",
+    "a frozen sea seen from the shore: a great blue ice arch, soft pink dusk light on the snow",
+    "a view from behind a waterfall at night: a thin curtain of water, a mossy cave edge, stars beyond",
+]
+POSTCARDS_2 = [
+    "a misty marsh under a thin crescent moon: a lone crooked willow on a small islet and its reflection in still water",
+    "a small arched stone bridge over a slow river at night, light fog on the water, tall grass on the banks",
+    "an old forest in light rain at dusk: a small stream over round mossy stones between tall trunks",
+    "a lavender field at dawn with low mist, a dirt path between the rows, a few beehives painted white far away",
+    "tea hills in the rain at dusk, a winding wet path with stone steps, soft clouds between the hills",
+    "a lighthouse on a cape on a snowy winter night, its lamp glowing, snow on the rocks, dark calm sea",
+    "a frozen lake in a tundra under a clear starry sky, dwarf birches with frost in the foreground",
+    "sand dunes just before sunrise, long soft shadows, a line of old wooden poles half buried in sand",
+    "a quiet mountain lake high among snowy peaks at night, the moon reflected in it",
+    "a whale's dark back and its soft spout far out on a sea at dawn, pale gold horizon, calm water",
+    "a small wooden pier with a lantern on a frozen sea at night, ice floes and gentle snowfall",
+    "a wide still pool at the foot of a distant waterfall at night, a few falling stars above and their reflections",
+]
+
+
+def postcards_more(items):
+    listed = "\n".join(f"{i + 1}) {t}" for i, t in enumerate(items))
+    return HEAD + f"""Image: a sheet of six square landscape paintings, like a set of old travel postcards from a land of dreams.
+Style: gentle hand-painted gouache landscapes from a classic bedtime picture book. {PALETTE} Calm, quiet, believable light, one clear subject each, not every surface decorated, no swirls, no sparkles.
+No people, no animals except where named (whales), NO faces on anything, no text, no letters, no frames, no borders drawn on the paintings.
+Layout: a landscape picture with 3 columns x 2 rows of equal square paintings that fill their cells edge to edge, separated by thin straight gutters of flat pure magenta (#FF00FF); also a thin magenta margin around the whole sheet.
+Paintings in order (left to right, top to bottom):
+{listed}"""
+
+
 def postcards():
     listed = "\n".join(f"{i + 1}) {t}" for i, t in enumerate(POSTCARDS))
     return HEAD + f"""Image: a sheet of twelve small square landscape paintings, like a set of old travel postcards from a land of dreams.
@@ -301,6 +342,9 @@ JOBS["decor"] = sheet("a sheet of twelve small cosy things to decorate a nest in
 JOBS["tiles1"] = tiles(TILES1[:8])
 JOBS["tiles2"] = tiles(TILES1[8:])
 JOBS["postcards"] = postcards()
+for v, views in ((1, POSTCARDS_1), (2, POSTCARDS_2)):
+    for half in (0, 1):
+        JOBS[f"postcards_{v}{'ab'[half]}"] = postcards_more(views[half * 6:half * 6 + 6])
 # «nothing was dreamt» (#10): the same island with nothing on it
 JOBS["isle_empty"] = HEAD + f"""Image: ONE small floating dream island for a cosy sleep app, painted exactly like a set of other islands: a small chunk of earth with soft short grass on top and soft roots and stones hanging below it, floating in the air.
 On top there is NOTHING at all: just the bare quiet grass with two or three tiny pale wildflowers – an empty, peaceful island waiting for a dream.

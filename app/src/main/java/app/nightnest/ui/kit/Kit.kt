@@ -132,7 +132,7 @@ fun Round(ic: Ic, modifier: Modifier = Modifier, size: Dp = 46.dp, badge: Boolea
 
 /** An icon over a word, for the nest's bottom row. */
 @Composable
-fun Tool(ic: Ic, text: String, modifier: Modifier = Modifier, badge: Boolean = false, onClick: () -> Unit) {
+fun Tool(ic: Ic, text: String, modifier: Modifier = Modifier, badge: Boolean = false, lines: Int = 1, onClick: () -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -142,7 +142,7 @@ fun Tool(ic: Ic, text: String, modifier: Modifier = Modifier, badge: Boolean = f
             if (badge) Box(Modifier.align(Alignment.TopEnd).size(11.dp).clip(CircleShape).background(C.moonlight).border(1.5.dp, C.night, CircleShape))
         }
         Spacer(Modifier.height(3.dp))
-        Text(text, style = T.tiny.copy(color = C.cream), textAlign = TextAlign.Center, maxLines = 1)
+        Text(text, style = T.tiny.copy(color = C.cream), textAlign = TextAlign.Center, maxLines = lines)
     }
 }
 

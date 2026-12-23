@@ -189,6 +189,16 @@ def main():
             fr.thumbnail((480, 480), Image.LANCZOS)
             save(fr, f"postcard_{n}", 85)
         print("postcards")
+    for v in (1, 2):
+        for h, half in enumerate("ab"):
+            sheet = f"postcards_{v}{half}"
+            f = SHEETS / f"{sheet}.png"
+            if f.exists() and (not want or sheet in want):
+                for n, fr in enumerate(frames(f, 3, 2)):
+                    fr = fr.convert("RGB")
+                    fr.thumbnail((480, 480), Image.LANCZOS)
+                    save(fr, f"postcard_{h * 6 + n}_{v}", 85)
+                print(sheet)
     from gen_art import ICONS1, ICONS2
     for sheet, names, rows in (("icons1", ICONS1, 4), ("icons2", ICONS2, 3)):
         f = SHEETS / f"{sheet}.png"

@@ -6,6 +6,29 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.8.0] - 2026-12-23
+
+### Added
+- **Postcards with letters (#27).** Every place now has three views, 24 new pictures in all, and cards from one place take turns, the ones already received too. A tap turns a postcard over: a few lines about the view, a stamp with the sender's portrait and a farewell in its own manner.
+- **Kin at a tap (#28).** A creature's card shows portraits of its parents and children; a tap opens theirs.
+- **Leafing through creatures (#25).** Swipe a card sideways, or use the arrows on top, to go to the next one in the list it was opened from.
+
+### Changed
+- **Filters in the book.** Three tabs – Families, Mine, Finds; all the families in one list with how many of each were met; for your own one filter by place, age, family and order, whose parts add up.
+- **Bigger residents in the nest (#26).** The fewer sit in sight, the larger they are, and little ones no longer get lost.
+- **A pair's egg is easy to find (#23).** After two nest together the basket opens at their egg and says what to do with it; both parents' cards show that it waits.
+- **«Raises its kin» says whom (#24).** The gift names the family and the residents growing faster now; the family is written under everyone in «Mine».
+
+### Fixed
+- The last word under the buttons of a creature's card is no longer cut off.
+
+<!-- tg
+У каждого места странствий теперь три разных вида открыток, а на обороте – письмо от того, кто её прислал
+Карточки существ листаются вбок, а из рода можно открыть родителей и детей
+Жильцы в гнезде стали крупнее, а яйцо пары сразу видно в корзинке
+В книге новый отбор: где живёт, возраст, семья и порядок
+-->
+
 ## [1.7.0] - 2026-12-18
 
 ### Added

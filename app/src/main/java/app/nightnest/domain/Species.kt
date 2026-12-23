@@ -85,6 +85,10 @@ enum class Gift(val ru: String, val en: String, val textRu: String, val textEn: 
     val text get() = tr(textRu, textEn)
 }
 
+/** What a gift does for the nest, naming whom it helps where that depends on the creature (#24). */
+fun Species.giftText(): String = if (gift != Gift.GROW) gift.text
+    else tr("Пока живёт в гнезде, вся семья «${family.ru}» растёт там быстрее.", "While it lives in the nest, the whole ${family.en} family grows faster there.")
+
 class Species(
     val key: String, val family: Family, val rarity: Rarity, val gift: Gift,
     val ru: String, val en: String,

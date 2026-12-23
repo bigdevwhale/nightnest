@@ -68,6 +68,20 @@ object Ui {
     val screen get() = stack.last()
     /** The creature whose card is open from below. */
     var creature by mutableStateOf<Long?>(null)
+    /** The creatures to leaf through sideways from the open card, in the order they were listed (#25). */
+    var flock by mutableStateOf<List<Long>>(emptyList())
+    /** An egg to show in the book's basket as soon as it opens (#23). */
+    var egg by mutableStateOf<Long?>(null)
+
+    /** Opens a creature's card out of the list it was tapped in. */
+    fun look(id: Long, among: List<Long>) { flock = among; creature = id }
+
+    /** Opens the basket in the book with this egg on top. */
+    fun showEgg(id: Long) {
+        creature = null; species = null; kinFor = null
+        egg = id; bookPage = "finds"
+        if (screen != Screen.Book) stack = stack + Screen.Book
+    }
     var species by mutableStateOf<String?>(null)
     /** Choosing a partner for this creature. */
     var kinFor by mutableStateOf<Long?>(null)
@@ -81,8 +95,12 @@ object Ui {
     /** The sky screen's tab: 0 constellations, 1 statistics. */
     var skyTab by mutableStateOf(0)
     var postcard by mutableStateOf<app.nightnest.share.Card.Post?>(null)
-    /** The book's page: a family key or "mine". */
+    /** The book's page: a family key, "mine" or "finds". */
     var bookPage by mutableStateOf("lune")
+    /** The family last looked at, to come back to from the other pages. */
+    var bookFamily by mutableStateOf("lune")
+    /** Which of your own the book shows. */
+    var pick by mutableStateOf(app.nightnest.domain.Pick())
 
     fun go(s: Screen) { creature = null; species = null; stack = stack + s }
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
