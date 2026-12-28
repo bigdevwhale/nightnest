@@ -355,7 +355,16 @@ fun HatchScreen(store: Store, w: World) {
                     r.festival?.let { Tag(it.title, true) }
                 }
                 Spacer(Modifier.height(10.dp))
-                for (line in news(w, r).take(5)) {
+                // the little ones hatched under sitting residents (#29)
+                for ((baby, sitter) in r.brood) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x1FD4C2F5)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CreaturePic(baby, 54.dp, breathe = false)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Ещё один малыш: ", "One more little one: ") + baby.name, style = T.uiM.copy(color = C.silver))
+                        Text(baby.sp.name + (w.creature(sitter)?.let { tr(" · наседка: ", " · hatched by ") + it.name } ?: ""), style = T.tiny.copy(color = C.cream))
+                    }
+                }
+                for (line in news(w, r).take(if (r.brood.isEmpty()) 5 else 4)) {
                     Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(line.first, C.cream, 18.dp)
                         Spacer(Modifier.width(10.dp))
@@ -393,6 +402,7 @@ private fun news(w: World, r: app.nightnest.domain.Report): List<Pair<Ic, String
     for ((id, stage) in r.grew) w.creature(id)?.let {
         add(Ic.MOON to when (stage) { 1 -> tr("${it.name} подрастает", "${it.name} is growing up"); else -> tr("${it.name} – теперь взрослый жилец", "${it.name} is grown up now") })
     }
+    for (e in w.eggs) w.creature(e.sitter)?.let { add(Ic.EGG to tr("${it.name} греет яйцо: ", "${it.name} warms an egg: ") + app.nightnest.ui.book.nightsLeft(e)) }
     r.isle?.let { add(Ic.ISLES to tr("Появился остров: ${it.ru.lowercase()}", "A new island: ${it.en.lowercase()}")) }
     if (r.fogBefore - r.fogAfter > 0.1f) add(Ic.SUN to tr("Туман над гнездом редеет", "The fog over the nest is thinning"))
     if (w.warmth > 0 && r.great == null && w.warmth % 50 == 0) add(Ic.EGG to tr("Яйцо года: ${w.warmth} из ${Engine.GREAT_NIGHTS}", "Egg of the year: ${w.warmth} of ${Engine.GREAT_NIGHTS}"))

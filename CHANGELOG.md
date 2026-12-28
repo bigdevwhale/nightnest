@@ -6,6 +6,18 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.9.0] - 2026-12-28
+
+### Added
+- **A resident on an egg (#29).** Tap an egg in the basket and seat a grown resident on it: it hatches in three nights written down in the morning, or in two of enough sleep, along with the night's own egg. One resident can sit at a time, two when the basket holds more than five eggs. A sitter doesn't travel; it can get up any time, and the egg keeps its warmth.
+- The basket, the resident's card and the morning news say how many nights are left. In the evening eggs under a sitter are no longer offered.
+
+<!-- tg
+Яйца больше не копятся: коснитесь яйца в корзинке и посадите на него наседку – любого взрослого жильца
+Она высидит малыша за три ночи, а если высыпаться – за две. Ночное яйцо вылупляется как обычно
+Когда яиц больше пяти, сидеть могут сразу двое
+-->
+
 ## [1.8.0] - 2026-12-23
 
 ### Added

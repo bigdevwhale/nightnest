@@ -77,7 +77,9 @@ fun EveningScreen(store: Store, w: World) {
     val steps = w.settings.ritual
     val done = ev?.ritual ?: emptyList()
     val chosen = ev?.egg ?: 0L
-    LaunchedEffect(Unit) { if (w.evening == null) store.startEvening(w.eggs.firstOrNull()?.id ?: 0L) }
+    // an egg under a sitting resident hatches on its own (#29)
+    val spare = w.eggs.filter { it.sitter == 0L }
+    LaunchedEffect(Unit) { if (w.evening == null) store.startEvening(spare.firstOrNull()?.id ?: 0L) }
 
     Box(Modifier.fillMaxSize()) {
         Pic("nest_${Season.of(today).key}", Modifier.fillMaxSize(), scale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -90,7 +92,7 @@ fun EveningScreen(store: Store, w: World) {
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { EggChoice("plain", tr("Ночное", "Night egg"), chosen == 0L) { store.layEgg(0) } }
-                items(w.eggs, key = { it.id }) { e ->
+                items(spare, key = { it.id }) { e ->
                     val name = when (e.kind) {
                         "kin" -> tr("Яйцо рода", "Kin egg")
                         "wander" -> tr("Странника", "Wanderer")
@@ -105,6 +107,8 @@ fun EveningScreen(store: Store, w: World) {
                 else tr("Семья уже известна, а вид решит ночь.", "The family is known; the night decides the rest."),
                 style = T.tiny, modifier = Modifier.padding(top = 6.dp),
             )
+            if (spare.any { it.id != chosen } && Engine.sitters(w) < Engine.seats(w) && w.creatures.any { Engine.canSit(w, it) })
+                Link(tr("Другое яйцо можно отдать наседке", "Another egg can go to a sitter"), Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) { Ui.bookPage = "finds"; Ui.go(Screen.Book) }
             Spacer(Modifier.height(16.dp))
           Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {

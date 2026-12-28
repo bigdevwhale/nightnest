@@ -108,6 +108,23 @@ class CreatureCardTest {
         assertEquals(1, Engine.kinEggs(store.now(), 4).size)
     }
 
+    /** #29: from the basket an egg gets a sitter, the evening no longer offers it, the sitter gets up again. */
+    @Test fun anEggGetsASitter() {
+        rule.runOnIdle { store.replace(store.now().copy(eggs = listOf(app.nightnest.domain.Egg(50, "wander", today - 2), app.nightnest.domain.Egg(51, "nap", today - 1)))); Ui.bookPage = "finds"; Ui.go(Screen.Book) }
+        rule.onNodeWithText("Яйцо странника").performClick(); rule.waitForIdle()
+        see("Или посадите наседку")
+        rule.onAllNodesWithText("Корица").onFirst().performClick(); rule.waitForIdle()
+        assertEquals(4L, store.now().eggs.first { it.id == 50L }.sitter); see("ещё 2–3 ночи"); see("НАСЕДКА")
+        rule.runOnIdle { Ui.reset(); Ui.go(Screen.Evening) }; rule.waitForIdle()
+        assertEquals("the free egg is offered first", 51L, store.now().evening!!.egg)
+        rule.onNodeWithText("Странника").assertDoesNotExist()
+        rule.runOnIdle { Ui.reset(); Ui.look(4, emptyList()) }
+        see("Высиживает яйцо"); rule.onNodeWithText("В путь").assertDoesNotExist()
+        rule.runOnIdle { Ui.showEgg(50) }; rule.waitForIdle()
+        rule.onNodeWithText("Отпустить наседку").performClick(); rule.waitForIdle()
+        assertEquals(0, Engine.sitters(store.now()))
+    }
+
     /** #27: the card turns over at a tap and shows its letter. */
     @Test fun aPostcardTurnsOver() {
         rule.runOnIdle { Ui.bookPage = "finds"; Ui.go(Screen.Book) }

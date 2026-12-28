@@ -41,6 +41,7 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w393dp-h852dp-xhdpi")
 class RenderCards {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private var store: Store? = null
     private val today = java.time.LocalDate.now().toEpochDay()
 
     private fun draw(name: String, content: @Composable () -> Unit) {
@@ -61,7 +62,7 @@ class RenderCards {
 
     private fun screen(name: String, then: () -> Unit = {}, setup: (World) -> Unit) {
         Lang.ru = System.getProperty("render.lang") != "en"; Still.on = true; Ui.reset(); Ui.flock = emptyList()
-        val store = Store(ApplicationProvider.getApplicationContext(), CoroutineScope(Dispatchers.Unconfined))
+        val store = Store(ApplicationProvider.getApplicationContext(), CoroutineScope(Dispatchers.Unconfined)); this.store = store
         store.replace(Demo.world(today)); setup(store.now())
         rule.setContent { NestTheme { Root(store) } }
         rule.waitForIdle(); then(); save(name)
@@ -92,6 +93,14 @@ class RenderCards {
     @Test fun actions() = screen("card-actions") { w -> Ui.look(Engine.residents(w).first { it.stage == 2 && Engine.canKin(w, it, today) }.id, emptyList()) }
     @Test fun pair() = screen("pair") { w -> Ui.kinFor = w.creatures.first { Engine.canKin(w, it, today) }.id }
     @Test fun mine() = screen("mine") { Ui.bookPage = "mine"; Ui.go(Screen.Book) }
+    @Test fun eggSat() = screen("egg-sat") { w -> Ui.showEgg(w.eggs.first { it.sitter != 0L }.id) }
+    @Test fun eggFree() = screen("egg-free") { w -> store!!.unsit(w.eggs.first { it.sitter != 0L }.id); Ui.showEgg(w.eggs.first().id) }
+    @Test fun evening() = screen("evening") { Ui.go(Screen.Evening) }
+    @Test fun brood() = screen("brood") { w ->
+        store!!.replace(w.copy(eggs = w.eggs.map { if (it.sitter != 0L) it.copy(warmth = 5) else it }, nights = w.nights.filter { it.day != today }))
+        val bed = Engine.at(today - 1, 23 * 60)
+        Ui.report = store!!.morning(app.nightnest.domain.Morning(bed, bed + 8 * 3_600_000L, 4, 4), today); Ui.go(Screen.Hatch)
+    }
     @Test fun finds() = screen("finds") { Ui.bookPage = "finds"; Ui.go(Screen.Book) }
     /** The longest letters at the width they have in the find's sheet, on a narrow phone too. */
     private fun back(name: String) {

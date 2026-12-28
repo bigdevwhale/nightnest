@@ -169,6 +169,8 @@ class Store(private val ctx: Context, private val scope: CoroutineScope) {
     }
 
     fun send(id: Long, p: Place) = update { Engine.send(it, id, p, today()) }
+    fun sit(egg: Long, id: Long) = update { Engine.sit(it, egg, id) }
+    fun unsit(egg: Long) = update { Engine.unsit(it, egg) }
     fun kin(a: Long, b: Long) = update { Engine.kin(it, a, b, today()) }
     fun setHome(id: Long, home: Boolean) = update { Engine.setHome(it, id, home) }
     fun setShown(id: Long, on: Boolean) = update { Engine.setShown(it, id, on) }

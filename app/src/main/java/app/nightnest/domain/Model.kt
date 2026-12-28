@@ -100,8 +100,14 @@ data class Creature(
 
 /** An egg waiting in the basket. kind: a family key, "wander" or "kin". */
 @Serializable
-/** An egg in the basket. [from] is a place key, "nap" or "comeback"; [by] the creature that brought it from a journey. */
-data class Egg(val id: Long, val kind: String, val got: Long, val parents: List<Long> = emptyList(), val from: String = "", val by: Long = 0)
+/**
+ * An egg in the basket. [from] is a place key, "nap" or "comeback"; [by] the creature that brought it from a journey.
+ * [sitter] is the resident hatching it (0 = no one, #29), [warmth] what it has gathered so far, [warmed] the last morning it did.
+ */
+data class Egg(
+    val id: Long, val kind: String, val got: Long, val parents: List<Long> = emptyList(), val from: String = "", val by: Long = 0,
+    val sitter: Long = 0, val warmth: Int = 0, val warmed: Long = 0,
+)
 
 /** When and by whom a trinket came home. */
 @Serializable
@@ -196,6 +202,8 @@ data class World(
     val nextId: Long = 1,
 ) {
     fun creature(id: Long) = creatures.firstOrNull { it.id == id }
+    /** The egg this creature is hatching, if any (#29). */
+    fun eggUnder(id: Long) = eggs.firstOrNull { it.sitter == id && id != 0L }
     fun night(day: Long) = nights.firstOrNull { it.day == day }
     val firstDay get() = nights.minOfOrNull { it.day }
 }

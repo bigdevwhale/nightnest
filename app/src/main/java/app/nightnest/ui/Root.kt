@@ -145,7 +145,7 @@ private fun Screens(s: Screen, store: Store, w: World) {
         Screen.Night -> NightScreen(store, w)
         Screen.Morning -> MorningScreen(store, w)
         Screen.Hatch -> HatchScreen(store, w)
-        Screen.Book -> BookScreen(w)
+        Screen.Book -> BookScreen(w, store)
         Screen.Isles -> IslesScreen(w)
         Screen.Map -> MapScreen(store, w)
         Screen.Sky -> SkyScreen(store, w)

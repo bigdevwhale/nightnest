@@ -3,6 +3,7 @@ package app.nightnest
 import app.nightnest.data.Demo
 import app.nightnest.domain.Bestiary
 import app.nightnest.domain.Constellations
+import app.nightnest.domain.Creature
 import app.nightnest.domain.Engine
 import app.nightnest.domain.Family
 import app.nightnest.domain.Morning
@@ -10,6 +11,7 @@ import app.nightnest.domain.Settings
 import app.nightnest.domain.World
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -46,6 +48,43 @@ class EngineTest {
         var w = World(settings = Settings(bedMin = 23 * 60, target = 480, onboarded = true))
         w = night(w, today, 26 * 60, 250, q = 1)
         assertEquals(Family.KNIT, w.creatures.single().sp.family)
+    }
+
+    /** #29: a resident hatches an egg in three written nights, or in two of enough sleep, along with the night's own. */
+    @Test fun aSitterHatchesAnEgg() {
+        val day = 20000L
+        fun nest(eggs: Int = 1) = World(nextId = 100, settings = Settings(remind = false),
+            creatures = listOf(Creature(1, "featherbed", "Ежевика", born = day - 90, growth = 30), Creature(2, "sicklet", "Носик", born = day - 90, growth = 30), Creature(3, "tocklet", "Кроха", born = day)),
+            eggs = (1..eggs).map { app.nightnest.domain.Egg(10L + it, "wander", day - it) })
+        fun World.after(d: Long, length: Int) = Engine.at(d - 1, 23 * 60).let { Engine.morning(this, Morning(it, it + length * 60_000L, 4, 4), d) }
+
+        // short nights: three; long ones: two; the night's own egg hatches every morning
+        var w = Engine.sit(nest(), 11, 1)
+        assertEquals(2..3, Engine.nightsLeft(w.eggs.single()))
+        w = w.after(day, 7 * 60).first; w = w.after(day + 1, 7 * 60).also { assertTrue(it.second.brood.isEmpty()) }.first
+        assertEquals(1..1, Engine.nightsLeft(w.eggs.single()))
+        val (w3, r3) = w.after(day + 2, 7 * 60)
+        assertEquals(1L, r3.brood.single().second); assertEquals(app.nightnest.domain.Family.WANDER, r3.brood.single().first.sp.family)
+        assertTrue(w3.eggs.isEmpty()); assertTrue(r3.hatched.id != r3.brood.single().first.id)
+        assertEquals(w3.creatures.size, w3.creatures.map { it.id }.toSet().size)
+        var g = Engine.sit(nest(), 11, 1).after(day, 9 * 60).first
+        // the same morning written twice warms once
+        g = g.after(day, 9 * 60).first; assertEquals(3, g.eggs.single().warmth)
+        assertEquals(1, g.after(day + 1, 9 * 60).second.brood.size)
+
+        // only a grown one who is home and free; an egg laid for tonight stays the night's
+        assertEquals(0, Engine.sitters(Engine.sit(nest(), 11, 3)))
+        val laid = nest().copy(evening = app.nightnest.domain.Evening(day, egg = 11))
+        assertEquals(0, Engine.sitters(Engine.sit(laid, 11, 1)))
+        val sat = Engine.sit(nest(5), 11, 1)
+        assertFalse(Engine.canTravel(sat, sat.creature(1)!!)); assertTrue(Engine.canTravel(sat, sat.creature(2)!!))
+        assertEquals("one seat", 1, Engine.sitters(Engine.sit(sat, 12, 2)))
+        assertEquals("two seats", 2, Engine.sitters(Engine.sit(Engine.sit(nest(6), 11, 1), 12, 2)))
+        assertEquals("one egg each", 1, Engine.sitters(Engine.sit(Engine.sit(nest(6), 11, 1), 12, 1)))
+        // the warmth stays when the sitter leaves, for the sky too
+        val warm = sat.after(day, 7 * 60).first
+        assertEquals(2, Engine.unsit(warm, 11).eggs.first { it.id == 11L }.warmth)
+        assertEquals(0, Engine.sitters(Engine.toSky(warm, 1, day)))
     }
 
     @Test fun twoYearsOfDemo() {

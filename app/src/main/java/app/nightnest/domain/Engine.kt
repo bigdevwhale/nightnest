@@ -38,6 +38,8 @@ data class Report(
     val isle: DreamTag? = null,
     val fogBefore: Float = 0f,
     val fogAfter: Float = 0f,
+    /** Those hatched under a sitting resident this morning, each with its sitter (#29). */
+    val brood: List<Pair<Creature, Long>> = emptyList(),
 )
 
 /** What you tell the nest in the morning. */
@@ -60,6 +62,10 @@ object Engine {
     const val GROWN = 20
     const val GREAT_NIGHTS = 365
     const val MAX_TRIPS = 3
+    /** Warmth an egg needs under a sitting resident: a night gives 2, a night of enough sleep 3 – so three nights, or two good ones. */
+    const val WARM = 6
+    /** With more eggs than this in the basket two residents may sit at once. */
+    const val MANY_EGGS = 5
 
     var zone: ZoneId = ZoneId.systemDefault()
 
@@ -173,7 +179,7 @@ object Engine {
 
         // the egg: the one laid in the evening, else a plain one
         val eggId = if (m.egg != 0L) m.egg else w.evening?.egg ?: 0L
-        val egg = w.eggs.firstOrNull { it.id == eggId }
+        val egg = w.eggs.firstOrNull { it.id == eggId && it.sitter == 0L }
         if (egg != null) w = w.copy(eggs = w.eggs.filter { it.id != egg.id })
 
         // growth of everyone at home, before the newcomer arrives
@@ -216,6 +222,20 @@ object Engine {
         )
         if (festival != null) w = w.copy(festivals = w.festivals + ("${festival.key}:${LocalDate.ofEpochDay(today).year}" to today))
 
+        // the eggs under sitting residents: each morning warms them once, however often it is written down
+        w = w.copy(eggs = w.eggs.map { if (it.sitter != 0L && it.warmed != today) it.copy(warmth = it.warmth + if (x.long) 3 else 2, warmed = today) else it })
+        val brood = mutableListOf<Pair<Creature, Long>>()
+        for (e in w.eggs.filter { it.sitter != 0L && it.warmth >= WARM }) {
+            val (kind, _) = choose(w, e, x, today, rnd)
+            val little = Creature(
+                id = w.nextId, species = kind.key, name = Names.pick(rnd, namesInUse(w, today)), born = today, colour = Colour.PLAIN.key,
+                trait = (if (e.kind == "kin") inherit(w, e, rnd) else trait(night, x, rnd)).key,
+                gen = e.parents.mapNotNull { w.creature(it)?.gen }.maxOrNull()?.plus(1) ?: 1, parents = e.parents, home = residents(w).size < NEST,
+            )
+            w = w.copy(creatures = w.creatures + little, nextId = w.nextId + 1, eggs = w.eggs - e)
+            brood += little to e.sitter
+        }
+
         // the egg of the year
         var great: Creature? = null
         val warm = if (Gift.GREAT in gifts && x.regular && x.long) 2 else 1
@@ -254,7 +274,7 @@ object Engine {
         return w to Report(
             night = w.night(today)!!, hatched = baby, why = why, grew = grew, great = great, guest = guest, festival = festival,
             comeback = comeback, stars = lit, isle = Tags.island(m.tags),
-            fogBefore = fogBefore, fogAfter = fog(w, today),
+            fogBefore = fogBefore, fogAfter = fog(w, today), brood = brood,
         )
     }
 
@@ -407,7 +427,27 @@ object Engine {
 
     fun tripDays(w: World, p: Place) = (p.days - if (Gift.TRAVEL in gifts(w)) 1 else 0).coerceAtLeast(1)
 
-    fun canTravel(w: World, c: Creature) = c.free && c.stage == 2 && c.sp.family != Family.GREAT && w.creatures.count { it.trip != null } < MAX_TRIPS
+    // ——— a resident on an egg (#29) ———
+
+    fun seats(w: World) = if (w.eggs.size > MANY_EGGS) 2 else 1
+    fun sitters(w: World) = w.eggs.count { it.sitter != 0L }
+    fun canSit(w: World, c: Creature) = c.free && c.stage == 2 && c.sp.family != Family.GREAT && w.eggUnder(c.id) == null
+
+    /** Seats a grown resident on an egg from the basket; an egg laid for tonight stays the night's. */
+    fun sit(w: World, egg: Long, id: Long): World {
+        val c = w.creature(id) ?: return w
+        val e = w.eggs.firstOrNull { it.id == egg } ?: return w
+        if (e.sitter != 0L || w.evening?.egg == egg || sitters(w) >= seats(w) || !canSit(w, c)) return w
+        return w.copy(eggs = w.eggs.map { if (it.id == egg) it.copy(sitter = id) else it })
+    }
+
+    /** The resident gets up; the egg keeps its warmth for the next one. */
+    fun unsit(w: World, egg: Long): World = w.copy(eggs = w.eggs.map { if (it.id == egg) it.copy(sitter = 0) else it })
+
+    /** The fewest and the most nights an egg still needs. */
+    fun nightsLeft(e: Egg): IntRange { val r = (WARM - e.warmth).coerceAtLeast(1); return (r + 2) / 3..(r + 1) / 2 }
+
+    fun canTravel(w: World, c: Creature) = c.free && w.eggUnder(c.id) == null && c.stage == 2 && c.sp.family != Family.GREAT && w.creatures.count { it.trip != null } < MAX_TRIPS
 
     fun send(w: World, id: Long, place: Place, today: Long): World {
         val c = w.creature(id) ?: return w
@@ -473,7 +513,7 @@ object Engine {
     }
 
     fun toSky(w: World, id: Long, today: Long): World {
-        val w2 = w.copy(creatures = w.creatures.map { if (it.id == id) it.copy(star = today, home = false, fav = false, trip = null) else it })
+        val w2 = w.copy(creatures = w.creatures.map { if (it.id == id) it.copy(star = today, home = false, fav = false, trip = null) else it }, eggs = w.eggs.map { if (it.sitter == id) it.copy(sitter = 0) else it })
         return Constellations.update(w2, today).first
     }
 

@@ -108,7 +108,14 @@ object Demo {
         // a lived-in nest: the youngest few go out to the valley, a favourite stays
         val fav = w.creatures.filter { it.free && it.stage == 2 && it.sp.family == app.nightnest.domain.Family.DOWN }.maxByOrNull { it.growth }
         if (fav != null) w = Engine.setFav(w, fav.id)
-        return w.copy(evening = null)
+        w = w.copy(evening = null)
+        // a few eggs in the basket
+        for ((k, from) in listOf("wander" to "tea", "nap" to "nap", "mist" to "marsh")) w = w.copy(eggs = w.eggs + app.nightnest.domain.Egg(w.nextId, k, today - 1 - w.eggs.size, from = from), nextId = w.nextId + 1)
+        // someone sits on an egg from the basket
+        val egg = w.eggs.firstOrNull { it.kind == "wander" } ?: w.eggs.firstOrNull()
+        val sitter = w.creatures.filter { Engine.canSit(w, it) && !it.fav && it !in Engine.residents(w) }.maxByOrNull { it.id }
+        if (egg != null && sitter != null) w = Engine.sit(w, egg.id, sitter.id)
+        return w
     }
 
     private fun gauss(r: Random): Double {

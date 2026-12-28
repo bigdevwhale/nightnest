@@ -94,7 +94,7 @@ import app.nightnest.ui.kit.paper
 
 /** The book of creatures: a page per family, silhouettes for those not met yet, and «Мои» – everyone you have. */
 @Composable
-fun BookScreen(w: World) {
+fun BookScreen(w: World, store: Store) {
     val owned = Engine.owned(w)
     var look by remember { mutableStateOf<Look?>(null) }
     // sent here to see an egg just laid by a pair (#23)
@@ -115,7 +115,7 @@ fun BookScreen(w: World) {
             }
             when (page) { "mine" -> Mine(w) { picking = true }; "finds" -> Finds(w) { look = it }; else -> FamilyPage(w, Family.of(page), owned) { families = true } }
         }
-        FindSheet(w, look) { look = null }
+        FindSheet(w, store, look) { look = null }
         FamilySheet(owned, families) { families = false }
         PickSheet(w, picking) { picking = false }
     }
@@ -268,7 +268,7 @@ private fun Mine(w: World, onPick: () -> Unit) {
                     CreaturePic(c, 70.dp, breathe = false, today = today)
                     Text(c.name, style = T.tiny.ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // the age at a glance, and who is free to travel (#19)
-                    AgeTag(c)
+                    AgeTag(c, w.eggUnder(c.id) != null)
                     Text(c.sp.family.title, style = T.tiny.ink(C.ink2).copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -282,20 +282,21 @@ private fun Finds(w: World, onLook: (Look) -> Unit) {
     val today = java.time.LocalDate.now().toEpochDay()
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
-            FindsTitle(tr("Корзинка", "The basket"), tr("Запасные яйца от дрёмы, странствий и пар. Вечером, нажав «Укладываться», выберите одно из них вместо ночного – утром вылупится существо его семьи.",
-                "Spare eggs from naps, journeys and pairs. In the evening, after «Time for bed», pick one instead of the night egg – in the morning a creature of its family hatches."))
+            FindsTitle(tr("Корзинка", "The basket"), tr("Запасные яйца от дрёмы, странствий и пар. Вечером, нажав «Укладываться», выберите одно из них вместо ночного – или коснитесь яйца и посадите на него наседку.",
+                "Spare eggs from naps, journeys and pairs. In the evening, after «Time for bed», pick one instead of the night egg – or tap an egg and seat a resident on it."))
             if (w.eggs.isEmpty()) Text(tr("Пока пусто.", "Empty for now."), style = T.italic.ink(C.ink2), modifier = Modifier.padding(vertical = 6.dp))
             else androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(w.eggs, key = { it.id }) { e ->
                     Column(Modifier.width(84.dp).clip(RoundedCornerShape(10.dp)).clickable { onLook(Look.OfEgg(e.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        app.nightnest.ui.kit.EggPic(e.kind, 52.dp)
+                        val sitter = w.creature(e.sitter)
+                        if (sitter == null) app.nightnest.ui.kit.EggPic(e.kind, 52.dp) else OnEgg(sitter, e.kind, 52.dp)
                         val name = when (e.kind) {
                             "kin" -> tr("Яйцо рода", "Kin egg")
                             "wander" -> tr("Яйцо странника", "Wanderer's egg")
                             else -> Family.of(e.kind).title
                         }
                         Text(name, style = T.tiny.ink(), textAlign = TextAlign.Center, maxLines = 2)
-                        Text(date(e.got, today), style = T.tiny.ink(C.inkFaint), maxLines = 1)
+                        Text(if (sitter != null) nightsLeft(e) else date(e.got, today), style = T.tiny.ink(C.inkFaint), maxLines = 1)
                     }
                 }
             }
@@ -341,6 +342,65 @@ private fun FindsTitle(title: String, sub: String) {
     Text(sub, style = T.tiny.ink(C.ink2), modifier = Modifier.padding(bottom = 6.dp))
 }
 
+/** «ещё 2–3 ночи»: how long an egg still needs under its sitter. */
+fun nightsLeft(e: app.nightnest.domain.Egg): String {
+    val r = Engine.nightsLeft(e)
+    return when {
+        r.last == 1 -> tr("ещё одна ночь", "one more night")
+        r.first == r.last -> tr("ещё ${r.last} ночи", "${r.last} more nights")
+        else -> tr("ещё ${r.first}–${r.last} ночи", "${r.first}–${r.last} more nights")
+    }
+}
+
+/** A resident asleep on an egg (#29): the egg shows from under it. */
+@Composable
+private fun OnEgg(c: Creature, kind: String, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.BottomCenter) {
+        app.nightnest.ui.kit.EggPic(kind, size * 0.62f)
+        Box(Modifier.align(Alignment.TopCenter)) { CreaturePic(c, size * 0.68f, pose = Pose.ASLEEP, breathe = false) }
+    }
+}
+
+/** Who sits on this egg and for how long. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.Sitting(w: World, store: Store, e: app.nightnest.domain.Egg) {
+    val c = w.creature(e.sitter) ?: return
+    FindRow(Ic.HOME, tr("Наседка", "Sitter"), c.name, who = c)
+    FindRow(Ic.MOON, tr("Осталось", "Left"), nightsLeft(e))
+    Text(tr("Каждая ночь, записанная утром, греет яйцо, а если вы выспались – греет сильнее. Малыш вылупится вместе с ночным.", "Every night you write down in the morning warms the egg, and one with enough sleep warms it more. The little one hatches along with the night's."),
+        style = T.small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+    app.nightnest.ui.kit.Link(tr("Отпустить наседку", "Let the sitter go"), Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)) {
+        store.unsit(e.id); Ui.toast = tr("Яйцо снова в корзинке, тепло в нём осталось.", "The egg is back in the basket and keeps its warmth.")
+    }
+}
+
+/** Seats a grown resident on the egg, or says why no one can sit now. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.SeatOne(w: World, store: Store, e: app.nightnest.domain.Egg) {
+    val ready = w.creatures.filter { Engine.canSit(w, it) }.sortedWith(compareBy<Creature> { it.fav }.thenByDescending { it.id })
+    val busy = w.eggs.mapNotNull { w.creature(it.sitter) }
+    Text(tr("Или посадите наседку", "Or seat a resident on it"), style = T.h3, modifier = Modifier.padding(top = 14.dp))
+    val why = when {
+        w.evening?.egg == e.id -> tr("Это яйцо уже лежит в гнезде на эту ночь.", "This egg is already laid for tonight.")
+        busy.size >= Engine.seats(w) -> tr("Сейчас место наседки занято: ", "The sitter's place is taken: ") + busy.joinToString(", ") { it.name } + "." +
+            if (Engine.seats(w) == 1) tr(" Второе откроется, когда яиц в корзинке станет больше ${Engine.MANY_EGGS}.", " A second one opens when the basket holds more than ${Engine.MANY_EGGS} eggs.") else ""
+        ready.isEmpty() -> tr("Для этого нужен взрослый жилец, который сейчас не в пути.", "It takes a grown resident who is not away.")
+        else -> null
+    }
+    Text(why ?: tr("Взрослый жилец высидит яйцо за три ночи, а если будете высыпаться – за две. Ночное яйцо вылупится как обычно.", "A grown resident hatches it in three nights, or in two if you get enough sleep. The night egg hatches as usual."),
+        style = T.small, modifier = Modifier.padding(top = 4.dp))
+    if (why == null) LazyRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(ready, key = { it.id }) { c ->
+            Column(Modifier.width(84.dp).clip(RoundedCornerShape(14.dp)).clickable {
+                store.sit(e.id, c.id); Ui.toast = tr("${c.name} греет яйцо.", "${c.name} warms the egg.")
+            }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                CreaturePic(c, 70.dp, breathe = false)
+                Text(c.name, style = T.tiny.copy(color = C.cream), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 /** A find to look at closely: an egg in the basket, a trinket on the shelf or a postcard. */
 sealed interface Look {
     data class OfEgg(val id: Long) : Look
@@ -350,13 +410,16 @@ sealed interface Look {
 
 /** A find large, with who brought it, when and from where. */
 @Composable
-private fun BoxScope.FindSheet(w: World, look: Look?, onClose: () -> Unit) {
+private fun BoxScope.FindSheet(w: World, store: Store, look: Look?, onClose: () -> Unit) {
     val today = java.time.LocalDate.now().toEpochDay()
     Sheet(look != null, onClose) {
         when (look) {
             is Look.OfEgg -> {
                 val e = w.eggs.firstOrNull { it.id == look.id } ?: return@Sheet
-                Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) { app.nightnest.ui.kit.EggPic(e.kind, 150.dp) }
+                Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
+                    val sitter = w.creature(e.sitter)
+                    if (sitter == null) app.nightnest.ui.kit.EggPic(e.kind, 150.dp) else OnEgg(sitter, e.kind, 180.dp)
+                }
                 val name = when (e.kind) {
                     "kin" -> tr("Яйцо рода", "Kin egg")
                     "wander" -> tr("Яйцо странника", "Wanderer's egg")
@@ -378,10 +441,12 @@ private fun BoxScope.FindSheet(w: World, look: Look?, onClose: () -> Unit) {
                         w.creature(e.by)?.let { FindRow(Ic.TRAVEL, tr("Кто принёс", "Brought by"), it.name, who = it) }
                     }
                 }
-                if (e.kind == "kin") Text(tr("Вечером нажмите «Укладываться» и выберите это яйцо вместо ночного. Утром вылупится малыш: чаще всего того же вида, что один из родителей, а нрав возьмёт у кого-то из них.", "In the evening tap «Time for bed» and pick this egg instead of the night one. In the morning a little one hatches: most often of one parent's species, with the nature of one of them."),
+                if (e.sitter != 0L) Sitting(w, store, e)
+                else if (e.kind == "kin") Text(tr("Вечером нажмите «Укладываться» и выберите это яйцо вместо ночного. Утром вылупится малыш: чаще всего того же вида, что один из родителей, а нрав возьмёт у кого-то из них.", "In the evening tap «Time for bed» and pick this egg instead of the night one. In the morning a little one hatches: most often of one parent's species, with the nature of one of them."),
                     style = T.small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
                 else Text(tr("Чтобы оно проснулось, вечером нажмите «Укладываться» и выберите его вместо ночного яйца. Утром из него вылупится существо этой семьи, какой бы ни была ночь.", "To wake it, tap «Time for bed» in the evening and pick it instead of the night egg. In the morning a creature of its family hatches, whatever the night was like."),
                     style = T.small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                if (e.sitter == 0L) SeatOne(w, store, e)
             }
             is Look.OfDecor -> {
                 val d = app.nightnest.domain.Decor.all.getOrNull(look.index) ?: return@Sheet
@@ -552,6 +617,7 @@ fun BoxScope.CreatureSheet(w: World, store: Store) {
             }
             when {
                 !c.here -> Fact(Ic.SKY, tr("Сейчас", "Now"), tr("Звезда над гнездом", "A star over the nest"), tr("с ", "since ") + date(c.star, today))
+                w.eggUnder(c.id) != null -> Fact(Ic.EGG, tr("Сейчас", "Now"), tr("Высиживает яйцо", "Sits on an egg"), nightsLeft(w.eggUnder(c.id)!!) + tr(" · в путь пока нельзя", " · no journeys for now"))
                 c.trip != null -> { val p = Places.of(c.trip.place); Fact(Ic.TRAVEL, tr("Сейчас", "Now"), tr("В пути: ", "Away: ") + p.name, tr("вернётся ", "back ") + inDays((c.trip.back - today).toInt())) }
                 else -> Fact(Ic.HOME, tr("Сейчас", "Now"), if (c.home && c in Engine.residents(w)) tr("Живёт в гнезде", "Lives in the nest") else tr("Гуляет в долине", "Roams the valley"),
                     if (c.home && c in Engine.residents(w)) tr("растёт, дар работает", "grows, the gift works")
@@ -771,8 +837,8 @@ fun BoxScope.KinSheet(w: World, store: Store) {
 
 /** Under a resident: little one / youngster / grown with how far it has to grow, a small road when it can travel (#19). */
 @Composable
-private fun AgeTag(c: Creature) {
-    val ready = c.free && c.stage == 2 && c.sp.family != Family.GREAT
+private fun AgeTag(c: Creature, sits: Boolean) {
+    val ready = !sits && c.free && c.stage == 2 && c.sp.family != Family.GREAT
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (c.here && c.stage < 2) Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(C.paperEdge)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(progress(c).coerceIn(0.05f, 1f)).background(C.ink2))
@@ -780,7 +846,7 @@ private fun AgeTag(c: Creature) {
         if (c.here && c.stage < 2) Spacer(Modifier.width(3.dp))
         if (ready) { app.nightnest.ui.kit.Icon(Ic.TRAVEL, C.ink2, 11.dp); Spacer(Modifier.width(2.dp)) }
         Text(
-            when { !c.here -> tr("звезда", "a star"); c.trip != null -> tr("в пути", "away"); c.stage == 0 -> tr("малыш", "little"); c.stage == 1 -> tr("подросток", "youngster"); else -> tr("взрослый", "grown") },
+            when { !c.here -> tr("звезда", "a star"); c.trip != null -> tr("в пути", "away"); sits -> tr("наседка", "sitting"); c.stage == 0 -> tr("малыш", "little"); c.stage == 1 -> tr("подросток", "youngster"); else -> tr("взрослый", "grown") },
             style = T.tiny.ink(C.inkFaint).copy(fontSize = 10.sp), maxLines = 1,
         )
     }
